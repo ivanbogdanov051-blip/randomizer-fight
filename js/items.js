@@ -148,10 +148,7 @@ function drawBomb(ctx, x, y, r, blink) {
   glow(ctx, x + 5, y - r - 13, 9, '#ffcc44', 0.9);
   if (blink) { glow(ctx, x, y, r * 2.2, '#ff3030', 0.7); }
 }
-function drawEmojiAt(ctx, e, x, y, s, rot = 0, flip = 1) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(flip, 1);
-  ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, 0, 0); ctx.restore();
-}
+function drawEmojiAt(ctx, e, x, y, s, rot = 0, flip = 1) { drawIcon(ctx, e, x, y, s * 1.2, rot, flip); }
 function snowPoof(x, y) {
   burst(x, y, 16, { speed: [60, 260], life: [0.3, 0.7], size: [2, 5], color: ['#ffffff', '#dff4ff', '#bfe4ff'], grav: 500 });
   P({ type: 'ring', x, y, size: 4, grow: 26, lw: 3, life: 0.25, color: '#ffffff' });
@@ -179,13 +176,13 @@ function muzzle(p, col = '#ffdd88', size = 26) {
 
 // ---------- JETPACK ----------
 defItem('jetpack', {
-  name: 'Jetpack', icon: '🎒', rarity: 'R', desc: 'While selected, hold JUMP in the air to fly. Refuels on the ground.',
+  name: 'Jetpack', rarity: 'R', desc: 'While selected, hold JUMP in the air to fly. Refuels on the ground.',
   hint: 'Hold JUMP in the air!', init: () => ({ fuel: 1 }), ai: { t: 'none' },
 });
 
 // ---------- WHIP ----------
 defItem('whip', {
-  name: 'Whip', icon: '🪢', rarity: 'C', cd: 0.65, desc: 'Crack a rope at close range for massive knockback.', ai: { t: 'melee', range: 160 },
+  name: 'Whip', rarity: 'C', cd: 0.65, desc: 'Crack a rope at close range for massive knockback.', ai: { t: 'melee', range: 160 },
   use(p) {
     const h = p.handPos();
     p.whip = { t: 0, dur: 0.32, ex: h.x + p.facing * 165, ey: h.y - 6 };
@@ -205,7 +202,7 @@ defItem('whip', {
 
 // ---------- BOOST BOMB ----------
 defItem('boostbomb', {
-  name: 'Boost Bomb', icon: '💣', rarity: 'C', uses: 1, cd: 0.3, desc: 'Drop a bomb that rockets YOU upward and blasts enemies. Destroys blocks.', ai: { t: 'auto', range: 170 },
+  name: 'Boost Bomb', rarity: 'C', uses: 1, cd: 0.3, desc: 'Drop a bomb that rockets YOU upward and blasts enemies. Destroys blocks.', ai: { t: 'auto', range: 170 },
   use(p) {
     sfx('throw');
     addObj({
@@ -226,7 +223,7 @@ defItem('boostbomb', {
 
 // ---------- BEAR TRAP ----------
 defItem('beartrap', {
-  name: 'Bear Trap', icon: '🪤', rarity: 'R', uses: 1, desc: 'Place a nearly invisible trap. Victims are locked in place, stunned and bleed.', ai: { t: 'trap' },
+  name: 'Bear Trap', rarity: 'R', uses: 1, desc: 'Place a nearly invisible trap. Victims are locked in place, stunned and bleed.', ai: { t: 'trap' },
   use(p) {
     if (!needGround(p)) return false;
     sfx('click');
@@ -278,7 +275,7 @@ defItem('beartrap', {
 
 // ---------- SNOWBALLS ----------
 defItem('snowball', {
-  name: 'Snowballs', icon: '☃️', rarity: 'C', uses: 3, cd: 0.3, desc: '3 throws. No damage, but slows enemies and knocks them back.', ai: { t: 'lob', range: 650, dy: 90 },
+  name: 'Snowballs', rarity: 'C', uses: 3, cd: 0.3, desc: '3 throws. No damage, but slows enemies and knocks them back.', ai: { t: 'lob', range: 650, dy: 90 },
   use(p) {
     sfx('throw');
     const f = p.facing;
@@ -295,7 +292,7 @@ defItem('snowball', {
 
 // ---------- EXPLOSIVE BOW ----------
 defItem('bow', {
-  name: 'Explosive Bow', icon: '🏹', rarity: 'R', uses: 5, cd: 0.55, desc: '5 explosive arrows that blow up blocks and enemies.', ai: { t: 'shoot', range: 900, dy: 70 },
+  name: 'Explosive Bow', rarity: 'R', uses: 5, cd: 0.55, desc: '5 explosive arrows that blow up blocks and enemies.', ai: { t: 'shoot', range: 900, dy: 70 },
   use(p) {
     sfx('throw');
     const f = p.facing;
@@ -321,7 +318,7 @@ defItem('bow', {
 
 // ---------- CHARGER ----------
 defItem('charger', {
-  name: 'Charger', icon: '🔋', rarity: 'R', cd: 0.3, desc: 'Stand still to charge energy (even when not selected). Use it to unleash a lightning-fast dash.',
+  name: 'Charger', rarity: 'R', cd: 0.3, desc: 'Stand still to charge energy (even when not selected). Use it to unleash a lightning-fast dash.',
   init: () => ({ energy: 0 }), ai: { t: 'move', range: 550 },
   use(p, inst) {
     const en = inst.data.energy;
@@ -335,7 +332,7 @@ defItem('charger', {
 
 // ---------- GRAPPLING HOOK ----------
 defItem('grapple', {
-  name: 'Grappling Hook', icon: '🪝', rarity: 'R', uses: 5, cd: 0.35, desc: 'Fire a hook diagonally up. Zip to the surface it hits, or yank enemies toward you.', ai: { t: 'none' },
+  name: 'Grappling Hook', rarity: 'R', uses: 5, cd: 0.35, desc: 'Fire a hook diagonally up. Zip to the surface it hits, or yank enemies toward you.', ai: { t: 'none' },
   use(p) {
     sfx('throw');
     const f = p.facing;
@@ -351,7 +348,7 @@ defItem('grapple', {
       draw(ctx) {
         const o = this.owner, h = o.handPos();
         ctx.strokeStyle = '#c8b090'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(this.x, this.y); ctx.stroke();
-        drawEmojiAt(ctx, '🪝', this.x, this.y, 16, Math.atan2(this.vy, this.vx));
+        drawEmojiAt(ctx, 'grapple', this.x, this.y, 16, Math.atan2(this.vy, this.vx));
       },
     });
     return true;
@@ -360,7 +357,7 @@ defItem('grapple', {
 
 // ---------- LASER GUN ----------
 defItem('laser', {
-  name: 'Laser Gun', icon: '🔫', rarity: 'R', uses: 6, cd: 0.4, desc: 'Instant laser beam that hits anything in a straight line. 6 shots.', ai: { t: 'shoot', range: 1000, dy: 28 },
+  name: 'Laser Gun', rarity: 'R', uses: 6, cd: 0.4, desc: 'Instant laser beam that hits anything in a straight line. 6 shots.', ai: { t: 'shoot', range: 1000, dy: 28 },
   use(p) {
     const h = p.handPos(), f = p.facing;
     let ex = h.x, hit = null;
@@ -384,7 +381,7 @@ defItem('laser', {
 
 // ---------- SHOTGUN ----------
 defItem('shotgun', {
-  name: 'Shotgun', icon: '💥', rarity: 'C', uses: 4, cd: 0.75, desc: 'Blast 7 pellets in a spread. Strong recoil pushes you back.', ai: { t: 'shoot', range: 330, dy: 60 },
+  name: 'Shotgun', rarity: 'C', uses: 4, cd: 0.75, desc: 'Blast 7 pellets in a spread. Strong recoil pushes you back.', ai: { t: 'shoot', range: 330, dy: 60 },
   use(p) {
     const f = p.facing, h = p.handPos();
     for (let i = 0; i < 7; i++) {
@@ -405,7 +402,7 @@ defItem('shotgun', {
 
 // ---------- FREEZE RAY ----------
 defItem('freezeray', {
-  name: 'Freeze Ray', icon: '🥶', rarity: 'R', uses: 3, cd: 0.6, desc: 'Fires an ice bolt that freezes enemies solid for 2 seconds.', ai: { t: 'shoot', range: 900, dy: 40 },
+  name: 'Freeze Ray', rarity: 'R', uses: 3, cd: 0.6, desc: 'Fires an ice bolt that freezes enemies solid for 2 seconds.', ai: { t: 'shoot', range: 900, dy: 40 },
   use(p) {
     sfx('freeze'); muzzle(p, '#9ae8ff', 26);
     const f = p.facing;
@@ -426,7 +423,7 @@ defItem('freezeray', {
 
 // ---------- LIGHTNING STAFF ----------
 defItem('lightning', {
-  name: 'Lightning Staff', icon: '⚡', rarity: 'E', uses: 3, cd: 1.1, desc: 'Call a lightning bolt down on the enemy. Dodge-able if they move fast!', ai: { t: 'auto', range: 1000 },
+  name: 'Lightning Staff', rarity: 'E', uses: 3, cd: 1.1, desc: 'Call a lightning bolt down on the enemy. Dodge-able if they move fast!', ai: { t: 'auto', range: 1000 },
   use(p) {
     const e = nearestFoe(p, 1200);
     if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }
@@ -518,7 +515,7 @@ function spawnBlackHole(x, y, owner) {
   });
 }
 defItem('blackhole', {
-  name: 'Black Hole', icon: '🌀', rarity: 'E', uses: 1, cd: 0.5, desc: 'Throw a singularity that sucks enemies in, then implodes.', ai: { t: 'auto', range: 520 },
+  name: 'Black Hole', rarity: 'E', uses: 1, cd: 0.5, desc: 'Throw a singularity that sucks enemies in, then implodes.', ai: { t: 'auto', range: 520 },
   use(p) {
     sfx('throw');
     const f = p.facing;
@@ -535,7 +532,7 @@ defItem('blackhole', {
 
 // ---------- BOOMERANG ----------
 defItem('boomerang', {
-  name: 'Boomerang', icon: '🪃', rarity: 'C', cd: 0.3, desc: 'Infinite throws! Hits on the way out AND on the way back. Catch it to throw again.', ai: { t: 'shoot', range: 450, dy: 50 },
+  name: 'Boomerang', rarity: 'C', cd: 0.3, desc: 'Infinite throws! Hits on the way out AND on the way back. Catch it to throw again.', ai: { t: 'shoot', range: 450, dy: 50 },
   init: () => ({ out: false }),
   use(p, inst) {
     if (inst.data.out) { sfx('empty'); return false; }
@@ -556,7 +553,7 @@ defItem('boomerang', {
       },
       onHit(e) { hurt(e, 10, this.owner, Math.sign(this.vx || 1) * 520, -280); },
       onDie() { inst.data.out = false; },
-      draw(ctx) { drawEmojiAt(ctx, '🪃', this.x, this.y, 24, this.rot); },
+      draw(ctx) { drawEmojiAt(ctx, 'boomerang', this.x, this.y, 24, this.rot); },
     });
     return true;
   },
@@ -564,7 +561,7 @@ defItem('boomerang', {
 
 // ---------- SWORD ----------
 defItem('sword', {
-  name: 'Sword', icon: '🗡️', rarity: 'C', cd: 0.38, desc: 'Fast, reliable slashes. Never breaks.', ai: { t: 'melee', range: 80 },
+  name: 'Sword', rarity: 'C', cd: 0.38, desc: 'Fast, reliable slashes. Never breaks.', ai: { t: 'melee', range: 80 },
   use(p) {
     p.swing = { t: 0, dur: 0.22, kind: 'sword' }; sfx('slash');
     meleeHit(p, 84, 40, e => {
@@ -577,7 +574,7 @@ defItem('sword', {
 
 // ---------- HAMMER ----------
 defItem('hammer', {
-  name: 'Mega Hammer', icon: '🔨', rarity: 'R', cd: 0.9, desc: 'Slow but devastating smash. Use in the air for a GROUND POUND shockwave that breaks blocks.', ai: { t: 'melee', range: 90 },
+  name: 'Mega Hammer', rarity: 'R', cd: 0.9, desc: 'Slow but devastating smash. Use in the air for a GROUND POUND shockwave that breaks blocks.', ai: { t: 'melee', range: 90 },
   use(p) {
     p.swing = { t: 0, dur: 0.3, kind: 'hammer' }; sfx('whoosh');
     if (!p.onGround && !p.slam) { p.slam = true; p.vy = 1500; p.knockT = 0; return true; }
@@ -592,55 +589,55 @@ defItem('hammer', {
 
 // ---------- SHIELD ----------
 defItem('shield', {
-  name: 'Energy Shield', icon: '🛡️', rarity: 'C', uses: 2, cd: 1, desc: 'A bubble that blocks ALL damage and debuffs for 4.5s. 2 uses.', ai: { t: 'buff', eff: 'shield', range: 260 },
+  name: 'Energy Shield', rarity: 'C', uses: 2, cd: 1, desc: 'A bubble that blocks ALL damage and debuffs for 4.5s. 2 uses.', ai: { t: 'buff', eff: 'shield', range: 260 },
   use(p) { if (hasEff(p, 'shield')) return false; addEffect(p, 'shield', 4.5); buffFx(p, '#4ad8ff'); sfx('shield'); return true; },
 });
 
 // ---------- POTIONS / CONSUMABLES ----------
 defItem('healpotion', {
-  name: 'Health Potion', icon: '🧪', rarity: 'C', uses: 1, desc: 'Instantly restore 40 HP.', ai: { t: 'heal', hp: 55 },
+  name: 'Health Potion', rarity: 'C', uses: 1, desc: 'Instantly restore 40 HP.', ai: { t: 'heal', hp: 55 },
   use(p) { if (p.hp >= 100) { floatText(p.x, p.y - p.r - 30, 'Already full!', '#ffffff', 14); return false; } p.hp = Math.min(100, p.hp + 40); healFx(p, 40); return true; },
 });
 defItem('speedpotion', {
-  name: 'Speed Soda', icon: '🥤', rarity: 'C', uses: 1, desc: 'Move 60% faster for 7 seconds.', ai: { t: 'buff', eff: 'speed', range: 700 },
+  name: 'Speed Soda', rarity: 'C', uses: 1, desc: 'Move 60% faster for 7 seconds.', ai: { t: 'buff', eff: 'speed', range: 700 },
   use(p) { addEffect(p, 'speed', 7); buffFx(p, '#7affd4'); return true; },
 });
 defItem('cloak', {
-  name: 'Invisibility Cloak', icon: '👻', rarity: 'R', uses: 1, desc: 'Turn almost invisible for 6 seconds. Bots lose track of you!', ai: { t: 'buff', eff: 'invis', range: 600 },
+  name: 'Invisibility Cloak', rarity: 'R', uses: 1, desc: 'Turn almost invisible for 6 seconds. Bots lose track of you!', ai: { t: 'buff', eff: 'invis', range: 600 },
   use(p) { addEffect(p, 'invis', 6); burst(p.x, p.y, 20, { type: 'smoke', speed: [40, 150], life: [0.5, 0.9], size: [8, 14], color: '#b8b8d8', shrink: false }); sfx('tele'); return true; },
 });
 defItem('mushroom', {
-  name: 'Mega Mushroom', icon: '🍄', rarity: 'E', uses: 1, desc: 'Become GIANT for 9s: more damage, take half knockback.', ai: { t: 'buff', eff: 'giant', range: 600 },
+  name: 'Mega Mushroom', rarity: 'E', uses: 1, desc: 'Become GIANT for 9s: more damage, take half knockback.', ai: { t: 'buff', eff: 'giant', range: 600 },
   use(p) { addEffect(p, 'giant', 9); buffFx(p, '#ff5a5a'); sfx('power'); shake(6); return true; },
 });
 defItem('feather', {
-  name: 'Feather', icon: '🪶', rarity: 'C', uses: 1, desc: 'Low gravity and 4 jumps for 10 seconds.', ai: { t: 'buff', eff: 'lowgrav', range: 600 },
+  name: 'Feather', rarity: 'C', uses: 1, desc: 'Low gravity and 4 jumps for 10 seconds.', ai: { t: 'buff', eff: 'lowgrav', range: 600 },
   use(p) { addEffect(p, 'lowgrav', 10); buffFx(p, '#ffffff'); return true; },
 });
 defItem('rage', {
-  name: 'Rage Pepper', icon: '🌶️', rarity: 'R', uses: 1, desc: 'Deal 70% more damage for 8 seconds.', ai: { t: 'buff', eff: 'rage', range: 400 },
+  name: 'Rage Pepper', rarity: 'R', uses: 1, desc: 'Deal 70% more damage for 8 seconds.', ai: { t: 'buff', eff: 'rage', range: 400 },
   use(p) { addEffect(p, 'rage', 8); buffFx(p, '#ff3030'); shake(5); floatText(p.x, p.y - p.r - 30, 'RAAAGE!', '#ff3a3a', 24); return true; },
 });
 defItem('apple', {
-  name: 'Golden Apple', icon: '🍎', rarity: 'R', uses: 1, desc: 'Heal 15 HP now, then regenerate 5 HP/s for 8 seconds.', ai: { t: 'heal', hp: 70 },
+  name: 'Golden Apple', rarity: 'R', uses: 1, desc: 'Heal 15 HP now, then regenerate 5 HP/s for 8 seconds.', ai: { t: 'heal', hp: 70 },
   use(p) { p.hp = Math.min(100, p.hp + 15); healFx(p, 15); addEffect(p, 'regen', 8); return true; },
 });
 defItem('spikes', {
-  name: 'Spike Armor', icon: '🌵', rarity: 'R', uses: 1, desc: 'For 9s, touching you hurts, and melee attackers take damage back.', ai: { t: 'buff', eff: 'spikes', range: 300 },
+  name: 'Spike Armor', rarity: 'R', uses: 1, desc: 'For 9s, touching you hurts, and melee attackers take damage back.', ai: { t: 'buff', eff: 'spikes', range: 300 },
   use(p) { addEffect(p, 'spikes', 9); buffFx(p, '#6ccf4a'); return true; },
 });
 defItem('vampire', {
-  name: 'Vampire Fang', icon: '🧛', rarity: 'R', uses: 1, desc: 'For 10s, heal 50% of all damage you deal.', ai: { t: 'buff', eff: 'vamp', range: 400 },
+  name: 'Vampire Fang', rarity: 'R', uses: 1, desc: 'For 10s, heal 50% of all damage you deal.', ai: { t: 'buff', eff: 'vamp', range: 400 },
   use(p) { addEffect(p, 'vamp', 10); buffFx(p, '#ff2a55'); return true; },
 });
 defItem('mirror', {
-  name: 'Magic Mirror', icon: '🪞', rarity: 'R', uses: 1, desc: 'For 6s, projectiles that hit you bounce back at the shooter.', ai: { t: 'buff', eff: 'mirror', range: 700 },
+  name: 'Magic Mirror', rarity: 'R', uses: 1, desc: 'For 6s, projectiles that hit you bounce back at the shooter.', ai: { t: 'buff', eff: 'mirror', range: 700 },
   use(p) { addEffect(p, 'mirror', 6); buffFx(p, '#e0f4ff'); return true; },
 });
 
 // ---------- SHRINK RAY ----------
 defItem('shrinkray', {
-  name: 'Shrink Ray', icon: '🔬', rarity: 'R', uses: 2, cd: 0.6, desc: 'Shrink the enemy for 8s: they deal less damage and fly further when hit.', ai: { t: 'shoot', range: 900, dy: 40 },
+  name: 'Shrink Ray', rarity: 'R', uses: 2, cd: 0.6, desc: 'Shrink the enemy for 8s: they deal less damage and fly further when hit.', ai: { t: 'shoot', range: 900, dy: 40 },
   use(p) {
     sfx('laser'); muzzle(p, '#ff9de2', 24);
     const f = p.facing;
@@ -660,7 +657,7 @@ defItem('shrinkray', {
 
 // ---------- FIRE WAND ----------
 defItem('firewand', {
-  name: 'Fire Wand', icon: '🔥', rarity: 'C', uses: 6, cd: 0.32, desc: 'Shoot fireballs that set enemies on fire. 6 casts.', ai: { t: 'shoot', range: 800, dy: 60 },
+  name: 'Fire Wand', rarity: 'C', uses: 6, cd: 0.32, desc: 'Shoot fireballs that set enemies on fire. 6 casts.', ai: { t: 'shoot', range: 800, dy: 60 },
   use(p) {
     sfx('throw'); muzzle(p, '#ff9a2a', 20);
     const f = p.facing;
@@ -678,7 +675,7 @@ function fireBurst(x, y) { burst(x, y, 14, { speed: [80, 260], life: [0.2, 0.5],
 
 // ---------- POISON DART ----------
 defItem('dart', {
-  name: 'Poison Darts', icon: '🎯', rarity: 'C', uses: 4, cd: 0.4, desc: 'Fast darts that poison enemies for 6 seconds.', ai: { t: 'shoot', range: 900, dy: 45 },
+  name: 'Poison Darts', rarity: 'C', uses: 4, cd: 0.4, desc: 'Fast darts that poison enemies for 6 seconds.', ai: { t: 'shoot', range: 900, dy: 45 },
   use(p) {
     sfx('throw');
     const f = p.facing;
@@ -700,7 +697,7 @@ defItem('dart', {
 
 // ---------- LAND MINE ----------
 defItem('mine', {
-  name: 'Land Mine', icon: '🧨', rarity: 'R', uses: 2, cd: 0.5, desc: 'Place a proximity mine that explodes when an enemy steps near. 2 mines.', ai: { t: 'trap' },
+  name: 'Land Mine', rarity: 'R', uses: 2, cd: 0.5, desc: 'Place a proximity mine that explodes when an enemy steps near. 2 mines.', ai: { t: 'trap' },
   use(p) {
     if (!needGround(p)) return false;
     sfx('click');
@@ -729,7 +726,7 @@ defItem('mine', {
 
 // ---------- WARP ORB ----------
 defItem('warporb', {
-  name: 'Warp Orb', icon: '🔮', rarity: 'R', uses: 2, cd: 0.5, desc: 'Throw an orb and teleport to wherever it lands. Great for recovery!', ai: { t: 'none' },
+  name: 'Warp Orb', rarity: 'R', uses: 2, cd: 0.5, desc: 'Throw an orb and teleport to wherever it lands. Great for recovery!', ai: { t: 'none' },
   use(p) {
     sfx('throw');
     const f = p.facing;
@@ -755,7 +752,7 @@ defItem('warporb', {
 
 // ---------- BANANA PEEL ----------
 defItem('banana', {
-  name: 'Banana Peel', icon: '🍌', rarity: 'C', uses: 2, cd: 0.4, desc: 'Drop a peel. Enemies who step on it slip and spin out.', ai: { t: 'trap' },
+  name: 'Banana Peel', rarity: 'C', uses: 2, cd: 0.4, desc: 'Drop a peel. Enemies who step on it slip and spin out.', ai: { t: 'trap' },
   use(p) {
     sfx('click');
     addObj({
@@ -772,7 +769,7 @@ defItem('banana', {
         }
         return this.t > 0;
       },
-      draw(ctx) { drawEmojiAt(ctx, '🍌', this.x, this.y - 8, 20, 0.3); },
+      draw(ctx) { drawEmojiAt(ctx, 'banana', this.x, this.y - 8, 20, 0.3); },
     });
     return true;
   },
@@ -780,7 +777,7 @@ defItem('banana', {
 
 // ---------- SPRING PAD ----------
 defItem('spring', {
-  name: 'Spring Pad', icon: '🦘', rarity: 'C', uses: 2, cd: 0.4, desc: 'Place a bouncy spring that launches anyone sky-high.', ai: { t: 'none' },
+  name: 'Spring Pad', rarity: 'C', uses: 2, cd: 0.4, desc: 'Place a bouncy spring that launches anyone sky-high.', ai: { t: 'none' },
   use(p) {
     if (!needGround(p)) return false;
     sfx('click');
@@ -813,7 +810,7 @@ defItem('spring', {
 
 // ---------- ROCKET LAUNCHER ----------
 defItem('rocket', {
-  name: 'Homing Rockets', icon: '🚀', rarity: 'E', uses: 3, cd: 0.9, desc: '3 heat-seeking rockets with big explosions. Destroys blocks.', ai: { t: 'auto', range: 1100 },
+  name: 'Homing Rockets', rarity: 'E', uses: 3, cd: 0.9, desc: '3 heat-seeking rockets with big explosions. Destroys blocks.', ai: { t: 'auto', range: 1100 },
   use(p) {
     sfx('shoot'); muzzle(p, '#ffaa44', 36); shake(4);
     const f = p.facing;
@@ -855,7 +852,7 @@ function fwBurst(x, y, col) {
   P({ type: 'flash', x, y, size: 70, life: 0.2, color: col, glow: true });
 }
 defItem('fireworks', {
-  name: 'Fireworks', icon: '🎆', rarity: 'R', uses: 1, desc: 'Launch 5 colorful seeking fireworks into the sky.', ai: { t: 'auto', range: 800 },
+  name: 'Fireworks', rarity: 'R', uses: 1, desc: 'Launch 5 colorful seeking fireworks into the sky.', ai: { t: 'auto', range: 800 },
   use(p) {
     sfx('throw');
     for (let i = 0; i < 5; i++) {
@@ -877,7 +874,7 @@ defItem('fireworks', {
 
 // ---------- TORNADO ----------
 defItem('tornado', {
-  name: 'Tornado', icon: '🌪️', rarity: 'E', uses: 1, desc: 'Summon a tornado that travels forward and launches enemies upward.', ai: { t: 'shoot', range: 900, dy: 120 },
+  name: 'Tornado', rarity: 'E', uses: 1, desc: 'Summon a tornado that travels forward and launches enemies upward.', ai: { t: 'shoot', range: 900, dy: 120 },
   use(p) {
     sfx('whoosh');
     const f = p.facing;
@@ -916,7 +913,7 @@ defItem('tornado', {
 
 // ---------- DECOY ----------
 defItem('decoy', {
-  name: 'Decoy', icon: '🎭', rarity: 'R', uses: 1, desc: 'Drop an exploding clone of yourself and turn invisible briefly. Bots will chase the decoy!', ai: { t: 'auto', range: 500 },
+  name: 'Decoy', rarity: 'R', uses: 1, desc: 'Drop an exploding clone of yourself and turn invisible briefly. Bots will chase the decoy!', ai: { t: 'auto', range: 500 },
   use(p) {
     sfx('tele');
     burst(p.x, p.y, 16, { type: 'smoke', speed: [40, 140], life: [0.4, 0.8], size: [8, 12], color: '#d8d8e8', shrink: false });
@@ -950,7 +947,7 @@ defItem('decoy', {
 
 // ---------- TURRET ----------
 defItem('turret', {
-  name: 'Auto Turret', icon: '🤖', rarity: 'E', uses: 1, desc: 'Deploy a turret that shoots at enemies for 10 seconds.', ai: { t: 'trap' },
+  name: 'Auto Turret', rarity: 'E', uses: 1, desc: 'Deploy a turret that shoots at enemies for 10 seconds.', ai: { t: 'trap' },
   use(p) {
     if (!needGround(p)) return false;
     sfx('click');
@@ -999,7 +996,7 @@ defItem('turret', {
 
 // ---------- METEOR SHOWER ----------
 defItem('meteor', {
-  name: 'Meteor Shower', icon: '☄️', rarity: 'L', uses: 1, desc: 'Rain flaming meteors down around the enemy for 4.5s. Destroys blocks.', ai: { t: 'auto', range: 1500 },
+  name: 'Meteor Shower', rarity: 'L', uses: 1, desc: 'Rain flaming meteors down around the enemy for 4.5s. Destroys blocks.', ai: { t: 'auto', range: 1500 },
   use(p) {
     sfx('boom'); shake(8); G.flash = 0.2; G.flashColor = '#ff8a3a';
     floatText(p.x, p.y - p.r - 30, 'METEOR SHOWER!', '#ff9a3a', 24);
@@ -1034,7 +1031,7 @@ defItem('meteor', {
 
 // ---------- GRAVITY FLIP ----------
 defItem('gravflip', {
-  name: 'Gravity Flipper', icon: '🙃', rarity: 'E', uses: 1, desc: "Reverse the enemy's gravity for 3 seconds. Watch them fall UP!", ai: { t: 'auto', range: 1000 },
+  name: 'Gravity Flipper', rarity: 'E', uses: 1, desc: "Reverse the enemy's gravity for 3 seconds. Watch them fall UP!", ai: { t: 'auto', range: 1000 },
   use(p) {
     const e = nearestFoe(p, 1300);
     if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }
@@ -1049,7 +1046,7 @@ defItem('gravflip', {
 
 // ---------- TIME STOP ----------
 defItem('timestop', {
-  name: 'Time Stopper', icon: '⏳', rarity: 'L', uses: 1, desc: 'Freeze your enemy in time for 3s. Hits during the freeze all land at once when time resumes!', ai: { t: 'auto', range: 500 },
+  name: 'Time Stopper', rarity: 'L', uses: 1, desc: 'Freeze your enemy in time for 3s. Hits during the freeze all land at once when time resumes!', ai: { t: 'auto', range: 500 },
   use(p) {
     let any = false;
     for (const e of foes(p)) { if (addEffect(e, 'timestop', 3)) any = true; }
@@ -1063,7 +1060,7 @@ defItem('timestop', {
 
 // ---------- BUBBLE GUN ----------
 defItem('bubblegun', {
-  name: 'Bubble Gun', icon: '🫧', rarity: 'C', uses: 5, cd: 0.45, desc: 'Trap enemies in a floating bubble for 2 seconds.', ai: { t: 'shoot', range: 600, dy: 60 },
+  name: 'Bubble Gun', rarity: 'C', uses: 5, cd: 0.45, desc: 'Trap enemies in a floating bubble for 2 seconds.', ai: { t: 'shoot', range: 600, dy: 60 },
   use(p) {
     sfx('pop');
     const f = p.facing;
@@ -1085,7 +1082,7 @@ defItem('bubblegun', {
 
 // ---------- EARTHQUAKE ----------
 defItem('earthquake', {
-  name: 'Earthquake', icon: '🌋', rarity: 'E', uses: 1, desc: 'Shake the whole arena! Grounded enemies are launched, stunned and blocks crumble.', ai: { t: 'special' },
+  name: 'Earthquake', rarity: 'E', uses: 1, desc: 'Shake the whole arena! Grounded enemies are launched, stunned and blocks crumble.', ai: { t: 'special' },
   use(p) {
     sfx('boom'); sfx('nuke'); shake(28); G.flash = 0.15; G.flashColor = '#ffb070';
     floatText(p.x, p.y - p.r - 30, 'EARTHQUAKE!', '#ffb070', 24);
@@ -1103,7 +1100,7 @@ defItem('earthquake', {
 
 // ---------- DASH BOOTS ----------
 defItem('dashboots', {
-  name: 'Dash Boots', icon: '👟', rarity: 'C', cd: 0.85, desc: 'Infinite quick dashes that bump into enemies.', ai: { t: 'move', range: 260 },
+  name: 'Dash Boots', rarity: 'C', cd: 0.85, desc: 'Infinite quick dashes that bump into enemies.', ai: { t: 'move', range: 260 },
   use(p) {
     p.dash = { t: 0.17, speed: 1350, dmg: 6, kb: 550, kind: 'boots', hits: [] }; sfx('whoosh');
     burst(p.x, p.y + p.r, 8, { type: 'smoke', speed: [40, 120], angle: p.facing > 0 ? Math.PI : 0, spread: 0.6, life: [0.3, 0.5], size: [5, 8], color: '#e0e0e0', shrink: false });
@@ -1113,7 +1110,7 @@ defItem('dashboots', {
 
 // ---------- SAW BLADE ----------
 defItem('saw', {
-  name: 'Saw Blade', icon: '🪚', rarity: 'R', uses: 2, cd: 0.5, desc: 'Throw a spinning saw that rolls along the ground and bounces off walls.', ai: { t: 'shoot', range: 700, dy: 80 },
+  name: 'Saw Blade', rarity: 'R', uses: 2, cd: 0.5, desc: 'Throw a spinning saw that rolls along the ground and bounces off walls.', ai: { t: 'shoot', range: 700, dy: 80 },
   use(p) {
     sfx('slash');
     const f = p.facing;
@@ -1157,7 +1154,7 @@ defItem('saw', {
 
 // ---------- BEE HIVE ----------
 defItem('bees', {
-  name: 'Bee Hive', icon: '🐝', rarity: 'E', uses: 1, desc: 'Release an angry swarm that chases the enemy and stings them for 6s.', ai: { t: 'auto', range: 900 },
+  name: 'Bee Hive', rarity: 'E', uses: 1, desc: 'Release an angry swarm that chases the enemy and stings them for 6s.', ai: { t: 'auto', range: 900 },
   use(p) {
     sfx('buzz');
     proj({
@@ -1201,7 +1198,7 @@ function slimePuddle(x, y, owner) {
   });
 }
 defItem('slime', {
-  name: 'Slime Bomb', icon: '🦠', rarity: 'C', uses: 2, cd: 0.5, desc: 'Lob a goo grenade that leaves a sticky puddle. Slimed enemies move slow and jump low.', ai: { t: 'lob', range: 600, dy: 120 },
+  name: 'Slime Bomb', rarity: 'C', uses: 2, cd: 0.5, desc: 'Lob a goo grenade that leaves a sticky puddle. Slimed enemies move slow and jump low.', ai: { t: 'lob', range: 600, dy: 120 },
   use(p) {
     sfx('throw');
     const f = p.facing;
@@ -1217,7 +1214,7 @@ defItem('slime', {
 
 // ---------- BOULDER DROP ----------
 defItem('boulder', {
-  name: 'Boulder Drop', icon: '🪨', rarity: 'R', uses: 2, cd: 1, desc: 'Drop a huge boulder from the sky onto the enemy. BONK! Smashes blocks.', ai: { t: 'auto', range: 1100 },
+  name: 'Boulder Drop', rarity: 'R', uses: 2, cd: 1, desc: 'Drop a huge boulder from the sky onto the enemy. BONK! Smashes blocks.', ai: { t: 'auto', range: 1100 },
   use(p) {
     const e = nearestFoe(p, 1400);
     if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }
@@ -1266,7 +1263,7 @@ defItem('boulder', {
 
 // ---------- WALL BUILDER ----------
 defItem('wall', {
-  name: 'Brick Wall', icon: '🧱', rarity: 'C', uses: 3, cd: 0.3, desc: 'Instantly build a 3-block brick wall in front of you. Blocks projectiles!', ai: { t: 'none' },
+  name: 'Brick Wall', rarity: 'C', uses: 3, cd: 0.3, desc: 'Instantly build a 3-block brick wall in front of you. Blocks projectiles!', ai: { t: 'none' },
   use(p) {
     const tx = Math.floor((p.x + p.facing * (p.r + 20)) / TILE);
     const fr = Math.floor((p.y + p.r - 1) / TILE);
@@ -1287,7 +1284,7 @@ defItem('wall', {
 
 // ---------- LUCKY DICE ----------
 defItem('dice', {
-  name: 'Lucky Dice', icon: '🎲', rarity: 'R', uses: 1, desc: 'Roll the dice: get 2 brand new random items!', ai: { t: 'now' },
+  name: 'Lucky Dice', rarity: 'R', uses: 1, desc: 'Roll the dice: get 2 brand new random items!', ai: { t: 'now' },
   use(p) {
     p.pendingGifts = 2; sfx('lucky');
     burst(p.x, p.y, 20, { type: 'star', speed: [80, 260], color: ['#ffffff', '#ffe14a', '#ff7ab8'], glow: true });
@@ -1297,7 +1294,7 @@ defItem('dice', {
 
 // ---------- EXTRA LIFE ----------
 defItem('extralife', {
-  name: 'Extra Life', icon: '💖', rarity: 'L', uses: 1, desc: 'Gain +1 life. Simple as that.', ai: { t: 'now' },
+  name: 'Extra Life', rarity: 'L', uses: 1, desc: 'Gain +1 life. Simple as that.', ai: { t: 'now' },
   use(p) {
     p.lives++; sfx('win');
     floatText(p.x, p.y - p.r - 30, '+1 LIFE!', '#ff7ab8', 30);
@@ -1309,7 +1306,7 @@ defItem('extralife', {
 
 // ---------- MAGNET ----------
 defItem('magnet', {
-  name: 'Super Magnet', icon: '🧲', rarity: 'R', uses: 2, cd: 1, desc: 'Magnetize the enemy and drag them toward you for 2.5s.', ai: { t: 'auto', range: 700 },
+  name: 'Super Magnet', rarity: 'R', uses: 2, cd: 1, desc: 'Magnetize the enemy and drag them toward you for 2.5s.', ai: { t: 'auto', range: 700 },
   use(p) {
     const e = nearestFoe(p, 1000);
     if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }
@@ -1322,7 +1319,7 @@ defItem('magnet', {
 
 // ---------- NUKE ----------
 defItem('nuke', {
-  name: 'Tactical Nuke', icon: '☢️', rarity: 'L', uses: 1, desc: 'Place a nuke. 3 seconds later: a GIANT explosion that hurts EVERYONE, including you. RUN!', ai: { t: 'special' },
+  name: 'Tactical Nuke', rarity: 'L', uses: 1, desc: 'Place a nuke. 3 seconds later: a GIANT explosion that hurts EVERYONE, including you. RUN!', ai: { t: 'special' },
   use(p) {
     sfx('beep');
     floatText(p.x, p.y - p.r - 30, 'RUN!!!', '#ff3a3a', 30);
@@ -1348,7 +1345,7 @@ defItem('nuke', {
         ctx.beginPath(); ctx.arc(this.x, this.y, 330, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = `rgba(255,40,40,${0.05 + pul * 0.06})`; ctx.fill();
         ball(ctx, this.x, this.y, 14, '#e8e070', '#6a6a20');
-        drawEmojiAt(ctx, '☢️', this.x, this.y, 16);
+        drawEmojiAt(ctx, 'nuke', this.x, this.y, 16);
         glow(ctx, this.x, this.y, 40, '#ff3030', 0.4 + pul * 0.5);
         ctx.font = F(18); ctx.textAlign = 'center'; ctx.fillStyle = '#ff4a4a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
         const s = Math.max(0, this.t).toFixed(1);
@@ -1361,7 +1358,7 @@ defItem('nuke', {
 
 // ---------- MEGA LASER ----------
 defItem('megalaser', {
-  name: 'Rainbow Mega Laser', icon: '🌈', rarity: 'L', uses: 1, desc: 'Channel a colossal rainbow beam for 1.6s that melts through blocks and enemies.', ai: { t: 'shoot', range: 1300, dy: 34 },
+  name: 'Rainbow Mega Laser', rarity: 'L', uses: 1, desc: 'Channel a colossal rainbow beam for 1.6s that melts through blocks and enemies.', ai: { t: 'shoot', range: 1300, dy: 34 },
   use(p) {
     p.channel = 1.6; sfx('laser'); sfx('power'); shake(8);
     addObj({

@@ -38,11 +38,15 @@ function spawnLucky() {
     if (G.players.some(p => !p.dead && dist(p.x, p.y, s.x, s.y) < 130)) continue;
     if (G.lucky.some(b => dist(b.x, b.y, s.x, s.y) < 140)) continue;
     G.lucky.push({ x: s.x, y: s.y + 1, vy: 0, born: 0, bob: rand(TAU), opened: false, fullT: 0 });
-    P({ type: 'flash', x: s.x, y: s.y, size: 90, life: 0.4, color: '#ffd24a', glow: true });
-    burst(s.x, s.y, 14, { type: 'star', speed: [60, 200], color: ['#ffe27a', '#ffffff'], glow: true });
-    for (let i = 0; i < 12; i++) P({ type: 'dot', x: s.x + rand(-10, 10), y: s.y - rand(0, 300), vx: 0, vy: 300, life: 0.4, size: 3, color: '#ffe27a', glow: true });
+    luckySpawnFx(s.x, s.y);
+    netEvent({ t: 'lspawn', x: s.x, y: s.y });
     return;
   }
+}
+function luckySpawnFx(x, y) {
+  P({ type: 'flash', x, y, size: 90, life: 0.4, color: '#ffd24a', glow: true });
+  burst(x, y, 14, { type: 'star', speed: [60, 200], color: ['#ffe27a', '#ffffff'], glow: true });
+  for (let i = 0; i < 12; i++) P({ type: 'dot', x: x + rand(-10, 10), y: y - rand(0, 300), vx: 0, vy: 300, life: 0.4, size: 3, color: '#ffe27a', glow: true });
 }
 function updateLucky(dt) {
   if (!G.demo || true) {
@@ -70,6 +74,12 @@ function updateLucky(dt) {
 function openLucky(b, p) {
   const def = randomItem();
   p.give(def); p.stats.lucky++;
+  luckyFx(b.x, b.y, def);
+  netEvent({ t: 'lucky', i: p.i, id: def.id, x: Math.round(b.x), y: Math.round(b.y) });
+  if (def.rarity === 'L') { G.feed.unshift({ text: `${p.name} found a LEGENDARY ${def.name}!`, color: '#ffc23a', t: 4 }); if (G.feed.length > 4) G.feed.pop(); }
+}
+function luckyFx(x, y, def) {
+  const b = { x, y };
   sfx('lucky');
   const rc = RARITY[def.rarity].color;
   burst(b.x, b.y, 6, { type: 'square', speed: [150, 350], life: [0.6, 1], size: [8, 12], color: ['#ffd24a', '#e8a21a'], grav: 1200, bvy: -200 });
@@ -79,7 +89,6 @@ function openLucky(b, p) {
   P({ type: 'flash', x: b.x, y: b.y, size: 120, life: 0.3, color: rc, glow: true });
   if (def.rarity === 'L') {
     shake(10); G.flash = 0.35; G.flashColor = '#ffe27a';
-    G.feed.unshift({ text: `${p.name} found a LEGENDARY ${def.name}!`, color: '#ffc23a', t: 4 }); if (G.feed.length > 4) G.feed.pop();
     for (let i = 0; i < 3; i++) P({ type: 'ring', x: b.x, y: b.y, size: 10 + i * 20, grow: 160, lw: 6, life: 0.6 + i * 0.1, color: '#ffc23a', glow: true });
   } else if (def.rarity === 'E') shake(4);
 }
@@ -112,12 +121,22 @@ function resetWorldState() {
   G.shake = 0; G.hitstop = 0; G.flash = 0; G.slowmo = 1; G.tsFx = 0; G.overT = 0; G.winner = null;
   G.time = 0; G.matchTime = 0; G.luckyT = 1.2;
 }
-function startMatch(mode) {
+function startMatch(mode, mapIdx) {
   G.demo = false; G.mode = mode;
-  const mi = settings.map < 0 ? randi(0, MAPS.length - 1) : settings.map;
+  G.net = mode === 'host' ? 'host' : mode === 'client' ? 'client' : null;
+  G.localIdx = mode === 'client' ? 1 : 0;
+  const mi = mapIdx !== undefined ? mapIdx : settings.map < 0 ? randi(0, MAPS.length - 1) : settings.map;
   loadMap(mi); resetWorldState();
   const lives = settings.lives;
-  if (mode === 'bot') {
+  NET.events = []; NET.acc = {};
+  if (mode === 'host' || mode === 'client') {
+    NET.remote = mode === 'host' ? new RemoteCtrl() : null;
+    NET.localCtrl = new HumanCtrl('solo');
+    G.players = [
+      new Player(0, { name: 'PLAYER 1', color: PCOL[0], ctrl: mode === 'host' ? NET.localCtrl : new NullCtrl(), lives }),
+      new Player(1, { name: 'PLAYER 2', color: PCOL[1], ctrl: mode === 'host' ? NET.remote : new NullCtrl(), lives }),
+    ];
+  } else if (mode === 'bot') {
     G.players = [
       new Player(0, { name: 'PLAYER', color: PCOL[0], ctrl: new HumanCtrl('solo'), lives }),
       new Player(1, { name: 'BOT', color: PCOL[1], ctrl: new BotCtrl(settings.diff), bot: true, lives }),
@@ -128,14 +147,14 @@ function startMatch(mode) {
       new Player(1, { name: 'PLAYER 2', color: PCOL[1], ctrl: new HumanCtrl('p2'), lives }),
     ];
   }
-  for (const p of G.players) p.give(randomItem(), true);
+  if (mode !== 'client') for (const p of G.players) p.give(randomItem(), true);
   G.cam.x = WORLD_W / 2; G.cam.y = WORLD_H / 2; G.cam.z = 0.7;
   G.countdown = 3.3; G.lastCount = 4;
   G.state = 'play';
   UI.sel = 0;
 }
 function startDemo() {
-  G.demo = true; G.mode = 'demo';
+  G.demo = true; G.mode = 'demo'; G.net = null; G.localIdx = 0;
   loadMap(randi(0, MAPS.length - 1)); resetWorldState();
   G.players = [
     new Player(0, { name: 'RED', color: PCOL[0], ctrl: new BotCtrl(2), bot: true, lives: 99 }),
@@ -147,6 +166,8 @@ function startDemo() {
 
 // ---------- simulation step ----------
 function stepGame(dt, ev) {
+  if (G.net === 'client') { clientStep(dt, ev); return; }
+  if (G.net === 'host') hostNetTick(dt);
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
   G.time += dt;
   if (G.countdown > 0) {
@@ -171,7 +192,7 @@ function stepGame(dt, ev) {
   G.shake = Math.max(0, G.shake - dt * 45) * Math.pow(0.02, dt);
   updateCam(dt);
   // win check
-  if (!G.demo && G.state === 'play' && G.overT <= 0) {
+  if (!G.demo && (G.state === 'play' || G.state === 'pause') && G.overT <= 0) {
     const out = G.players.filter(p => p.lives <= 0 && p.dead);
     if (out.length) {
       const alive = G.players.filter(p => p.lives > 0);
@@ -244,7 +265,7 @@ function drawWorld() {
   if (G.tsFx > 0) { ctx.fillStyle = `rgba(200,180,255,${G.tsFx * 0.35})`; ctx.fillRect(0, 0, W, H); }
   ctx.drawImage(getVignette(), 0, 0);
   for (const p of G.players) {
-    if (!p.isBot && !p.dead && p.hp < 30 && !G.demo) {
+    if (!p.isBot && !p.dead && p.hp < 30 && !G.demo && (!G.net || p.i === G.localIdx)) {
       const a = (0.2 + Math.sin(G.time * 8) * 0.1) * (1 - p.hp / 30);
       const gr = ctx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 0.95);
       gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(1, `rgba(255,0,0,${a})`);
@@ -278,11 +299,11 @@ function drawCard(p, x0, y0) {
   drawAvatar(x0 + 34, y0 + 34, 22, p.color, p.dead);
   ctx.font = F(20); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = p.color;
   ctx.fillText(p.name, x0 + 64, y0 + 20);
+  if (G.net && p.i === G.localIdx) { ctx.fillStyle = p.color; roundRect(ctx, x0 + 372 - 58, y0 + 10, 46, 20, 8); ctx.fill(); ctx.font = F(13); ctx.fillStyle = '#1a1030'; ctx.textAlign = 'center'; ctx.fillText('YOU', x0 + 372 - 35, y0 + 21); ctx.textAlign = 'left'; ctx.font = F(20); }
   // lives
   const nw = ctx.measureText(p.name).width;
-  ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(14);
-  if (p.lives <= 6) for (let i = 0; i < Math.max(p.maxLives, p.lives); i++) { ctx.globalAlpha = i < p.lives ? 1 : 0.22; ctx.fillText('❤️', x0 + 72 + nw + i * 19, y0 + 20); }
-  else { ctx.fillText('❤️', x0 + 72 + nw, y0 + 20); ctx.font = F(16); ctx.fillStyle = '#fff'; ctx.fillText('×' + p.lives, x0 + 92 + nw, y0 + 21); }
+  if (p.lives <= 6) for (let i = 0; i < Math.max(p.maxLives, p.lives); i++) drawIcon(ctx, i < p.lives ? 'heart' : 'heartEmpty', x0 + 80 + nw + i * 19, y0 + 20, 17);
+  else { drawIcon(ctx, 'heart', x0 + 80 + nw, y0 + 20, 17); ctx.font = F(16); ctx.fillStyle = '#fff'; ctx.fillText('×' + p.lives, x0 + 92 + nw, y0 + 21); }
   ctx.globalAlpha = 1;
   // hp bar
   const bx = x0 + 64, by = y0 + 34, bw = 292, bh = 16;
@@ -311,9 +332,8 @@ function drawCard(p, x0, y0) {
       const rc = RARITY[s.def.rarity].color;
       ctx.fillStyle = rgba(rc, 0.18); roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.fill();
       ctx.fillStyle = rc; ctx.fillRect(-sz / 2 + 8, sz / 2 - 4, sz - 16, 2.5);
-      ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(28); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.globalAlpha = (s.data && s.data.out) ? 0.35 : 1;
-      ctx.fillText(s.def.icon, 0, -1);
+      drawIcon(ctx, s.def.id, 0, -1, 38);
       ctx.globalAlpha = 1;
       if (s.cd > 0 && s.def.cd > 0.2) {
         const k = clamp(s.cd / s.def.cd, 0, 1);
@@ -348,8 +368,8 @@ function drawCard(p, x0, y0) {
   let label, col;
   if (it) { label = it.def.name + (it.uses !== Infinity ? `  ·  ${it.uses} left` : '  ·  ∞'); col = RARITY[it.def.rarity].color; }
   else { label = 'Fists  ·  punch!'; col = '#bbbbbb'; }
-  ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(15); ctx.fillText(it ? it.def.icon : '👊', x0 + 12, ly);
-  ctx.font = F(15); ctx.strokeText(label, x0 + 34, ly); ctx.fillStyle = col; ctx.fillText(label, x0 + 34, ly);
+  drawIcon(ctx, it ? it.def.id : 'fist', x0 + 20, ly, 20);
+  ctx.font = F(15); ctx.textAlign = 'left'; ctx.strokeText(label, x0 + 34, ly); ctx.fillStyle = col; ctx.fillText(label, x0 + 34, ly);
   // effects
   let ex = x0 + 10; const ey = ly + 16;
   const effs = Object.keys(p.effects);
@@ -362,7 +382,7 @@ function drawCard(p, x0, y0) {
     ctx.strokeStyle = d.bad ? '#ff5a6a' : '#5aff9a'; ctx.lineWidth = 1.5; ctx.stroke();
     const k = clamp(e.t / e.max, 0, 1);
     ctx.fillStyle = rgba(d.color, 0.35); roundRect(ctx, ex + 2, ey + 22, (w - 4) * k, 2.5, 1); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(14); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(d.icon, ex + 14, ey + 12);
+    drawIcon(ctx, d.icon, ex + 14, ey + 12, 18); ctx.fillStyle = '#fff';
     ctx.font = F(13); ctx.textAlign = 'left'; ctx.fillText(e.t.toFixed(1) + 's', ex + 26, ey + 13);
     ex += w + 5;
     if (ex > x0 + 372 - w) break;
@@ -383,6 +403,7 @@ function drawHUD() {
   // lucky block count
   ctx.font = F(13); ctx.fillStyle = '#ffd24a';
   ctx.fillText(`? × ${G.lucky.length}`, W / 2, 82);
+  if (G.net) { ctx.font = F(12); ctx.fillStyle = NET.ping < 120 ? '#7aff8a' : '#ffb04a'; ctx.fillText('ONLINE  ' + (NET.ping ? NET.ping + ' ms' : ''), W / 2, 98); }
   // feed
   let fy = 106;
   for (const f of G.feed) {
@@ -469,8 +490,15 @@ function button(x, y, w, h, label, o = {}) {
   if (sel) { ctx.shadowColor = col; ctx.shadowBlur = 18 + pulse * 10; ctx.stroke(); ctx.shadowBlur = 0; }
   ctx.font = F(o.size || 22); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = sel ? '#1a1030' : '#ffffff';
-  ctx.fillText(label, w / 2, h / 2 + 1);
-  if (o.option) { ctx.fillText('◀', 26, h / 2 + 1); ctx.fillText('▶', w - 26, h / 2 + 1); }
+  const isz = Math.min(34, h * 0.72);
+  const tw = ctx.measureText(label).width;
+  const tx = o.icon ? w / 2 + isz * 0.4 : w / 2;
+  ctx.fillText(label, tx, h / 2 + 1);
+  if (o.icon) drawIcon(ctx, o.icon, tx - tw / 2 - isz * 0.7, h / 2, isz);
+  if (o.option) {
+    const tri = (cx, d) => { ctx.beginPath(); ctx.moveTo(cx + d * 7, h / 2); ctx.lineTo(cx - d * 6, h / 2 - 8); ctx.lineTo(cx - d * 6, h / 2 + 8); ctx.closePath(); ctx.fill(); };
+    tri(24, -1); tri(w - 24, 1);
+  }
   ctx.restore();
   return res;
 }
@@ -506,9 +534,10 @@ function screenMenu(ev) {
   ctx.font = F(20); ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
   ctx.fillText(`Grab lucky blocks  •  ${ITEM_LIST.length} wild items  •  5 slots  •  Knock them into the void!`, W / 2, 158);
   uiBegin(ev);
-  const bx = W / 2 - 220, bw = 440, bh = 46; let y = 196; const gap = 54;
-  if (button(bx, y, bw, bh, '⚔  VS BOT', { color: '#ffd24a', size: 26 }).click) startMatch('bot'); y += gap;
-  if (button(bx, y, bw, bh, '👥  VS PLAYER  (same keyboard)', { color: '#7affd4' }).click) startMatch('pvp'); y += gap;
+  const bx = W / 2 - 220, bw = 440, bh = 42; let y = 186; const gap = 48;
+  if (button(bx, y, bw, bh, 'VS BOT', { color: '#ffd24a', size: 26, icon: 'swords' }).click) startMatch('bot'); y += gap;
+  if (button(bx, y, bw, bh, 'VS PLAYER  (same keyboard)', { color: '#7affd4', icon: 'people' }).click) startMatch('pvp'); y += gap;
+  if (button(bx, y, bw, bh, 'ONLINE PVP', { color: '#4aa8ff', icon: 'globe' }).click) { G.state = 'online'; UI.sel = 0; if (!NET.role) NET.status = ''; } y += gap;
   const mapName = settings.map < 0 ? 'Random' : MAPS[settings.map].name;
   let r = button(bx, y, bw, bh, 'MAP:  ' + mapName, { option: true, color: '#4ad8ff' }); y += gap;
   if (r.left) settings.map = settings.map <= -1 ? MAPS.length - 1 : settings.map - 1;
@@ -519,12 +548,12 @@ function screenMenu(ev) {
   r = button(bx, y, bw, bh, 'LIVES:  ' + settings.lives, { option: true, color: '#ff7ab8' }); y += gap;
   if (r.left) settings.lives = Math.max(1, settings.lives - 1);
   if (r.right) settings.lives = Math.min(9, settings.lives + 1);
-  if (button(bx, y, bw, bh, '📖  ITEM BOOK', { color: '#c86bff' }).click) { G.state = 'book'; UI.sel = 0; UI.scroll = 0; } y += gap;
-  if (button(bx, y, bw, bh, '🎮  CONTROLS', { color: '#7aff6a' }).click) { G.state = 'controls'; UI.sel = 0; } y += gap;
-  if (button(bx, y, bw, bh, AudioSys.muted ? '🔇  SOUND: OFF' : '🔊  SOUND: ON', { color: '#cccccc', size: 20 }).click) { AudioSys.muted = !AudioSys.muted; AudioSys.init(); }
+  if (button(bx, y, bw, bh, 'ITEM BOOK', { color: '#c86bff', icon: 'book' }).click) { G.state = 'book'; UI.sel = 0; UI.scroll = 0; } y += gap;
+  if (button(bx, y, bw, bh, 'CONTROLS', { color: '#7aff6a', icon: 'gamepad' }).click) { G.state = 'controls'; UI.sel = 0; } y += gap;
+  if (button(bx, y, bw, bh, AudioSys.muted ? 'SOUND: OFF' : 'SOUND: ON', { color: '#cccccc', size: 20, icon: AudioSys.muted ? 'soundOff' : 'soundOn' }).click) { AudioSys.muted = !AudioSys.muted; AudioSys.init(); }
   uiEnd();
   ctx.font = F(14); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.textAlign = 'center';
-  ctx.fillText('Arrow keys / mouse to navigate  •  Enter to select  •  ◀ ▶ change options', W / 2, H - 14);
+  ctx.fillText('Arrow keys / mouse to navigate  •  Enter to select  •  Left / Right to change options', W / 2, H - 14);
 }
 function wrapText(text, x, y, maxW, lh) {
   const words = text.split(' '); let line = '', yy = y;
@@ -564,7 +593,7 @@ function screenBook(ev) {
     ctx.fillStyle = hov ? 'rgba(40,40,80,0.95)' : 'rgba(20,22,50,0.92)'; roundRect(ctx, x, y, cw, chh, 12); ctx.fill();
     ctx.strokeStyle = rgba(rc, hov ? 1 : 0.55); ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = rgba(rc, 0.14); roundRect(ctx, x + 8, y + 8, 52, 52, 10); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(32); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.icon, x + 34, y + 35 + (hov ? Math.sin(G.time * 8) * 2 : 0));
+    drawIcon(ctx, d.id, x + 34, y + 34 + (hov ? Math.sin(G.time * 8) * 2 : 0), 44); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = F(10); ctx.fillStyle = rc; ctx.fillText(RARITY[d.rarity].name, x + 34, y + 75);
     ctx.textAlign = 'left'; ctx.font = F(17); ctx.fillStyle = rc; ctx.fillText(d.name, x + 70, y + 18);
     ctx.font = F(11); ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -582,7 +611,7 @@ function screenBook(ev) {
   }
   uiBegin({ Enter: ev.Enter, Mouse0: ev.Mouse0, Space: ev.Space });
   UI.sel = 0;
-  if (button(W / 2 - 110, H - 58, 220, 44, '◀  BACK', { color: '#ffd24a' }).click) { G.state = 'menu'; UI.sel = 5; }
+  if (button(W / 2 - 110, H - 58, 220, 44, 'BACK', { color: '#ffd24a' }).click) { G.state = 'menu'; UI.sel = 6; }
   uiEnd();
 }
 function keyCap(x, y, label, w) {
@@ -626,7 +655,7 @@ function screenControls(ev) {
   ];
   tips.forEach((t, i) => ctx.fillText(t, 62, 470 + i * 23));
   uiBegin({ Enter: ev.Enter, Mouse0: ev.Mouse0, Space: ev.Space }); UI.sel = 0;
-  if (button(W / 2 - 110, H - 66, 220, 44, '◀  BACK', { color: '#7aff6a' }).click) { G.state = 'menu'; UI.sel = 6; }
+  if (button(W / 2 - 110, H - 66, 220, 44, 'BACK', { color: '#7aff6a' }).click) { G.state = 'menu'; UI.sel = 7; }
   uiEnd();
 }
 function screenPause(ev) {
@@ -634,10 +663,77 @@ function screenPause(ev) {
   bigText('PAUSED', W / 2, 200, 80, '#ffffff');
   uiBegin(ev);
   const bx = W / 2 - 170, bw = 340;
-  if (button(bx, 290, bw, 52, '▶  RESUME', { color: '#7aff6a' }).click) G.state = 'play';
-  if (button(bx, 356, bw, 52, '↻  RESTART', { color: '#ffd24a' }).click) startMatch(G.mode);
-  if (button(bx, 422, bw, 52, '⌂  MAIN MENU', { color: '#ff8a5a' }).click) { G.state = 'menu'; UI.sel = 0; startDemo(); }
+  if (G.net) {
+    ctx.font = F(18); ctx.textAlign = 'center'; ctx.fillStyle = '#ffd24a';
+    ctx.fillText('Online matches keep running while this menu is open!', W / 2, 252);
+    if (button(bx, 290, bw, 52, 'RESUME', { color: '#7aff6a' }).click) G.state = 'play';
+    if (button(bx, 356, bw, 52, 'LEAVE MATCH', { color: '#ff8a5a' }).click) { netClose(); startDemo(); G.state = 'menu'; UI.sel = 0; }
+    uiEnd(); return;
+  }
+  if (button(bx, 290, bw, 52, 'RESUME', { color: '#7aff6a' }).click) G.state = 'play';
+  if (button(bx, 356, bw, 52, 'RESTART', { color: '#ffd24a' }).click) startMatch(G.mode);
+  if (button(bx, 422, bw, 52, 'MAIN MENU', { color: '#ff8a5a' }).click) { G.state = 'menu'; UI.sel = 0; startDemo(); }
   uiEnd();
+}
+function screenOnline(ev) {
+  ctx.fillStyle = 'rgba(8,6,24,0.8)'; ctx.fillRect(0, 0, W, H);
+  bigText('ONLINE PVP', W / 2, 60, 58, '#4aa8ff');
+  ctx.font = '16px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c8d0e8';
+  ctx.fillText('Play against a friend on another computer. One of you hosts, the other types the code.', W / 2, 108);
+  // code typing for joining
+  if (NET.role !== 'host') {
+    for (const k in ev) {
+      if (!ev[k]) continue;
+      let ch = null;
+      if (/^Key[A-Z]$/.test(k)) ch = k[3];
+      else if (/^Digit[0-9]$/.test(k)) ch = k[5];
+      if (ch && NET.joinCode.length < 5) { NET.joinCode += ch; sfx('select'); }
+      if (k === 'Backspace') NET.joinCode = NET.joinCode.slice(0, -1);
+    }
+  }
+  // host panel
+  panel(80, 140, 520, 380); panel(680, 140, 520, 380);
+  ctx.font = F(28); ctx.fillStyle = PCOL[0]; ctx.textAlign = 'center'; ctx.fillText('HOST A GAME', 340, 180);
+  ctx.font = F(28); ctx.fillStyle = PCOL[1]; ctx.fillText('JOIN A GAME', 940, 180);
+  ctx.font = '15px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#c8d0e8';
+  ctx.fillText('You play red. Uses the map and lives from the main menu.', 340, 210);
+  ctx.fillText('You play blue. Type the code your friend sees.', 940, 210);
+  if (NET.role === 'host' && NET.code) {
+    ctx.font = '15px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.fillText('Tell your friend this code:', 340, 258);
+    for (let i = 0; i < NET.code.length; i++) {
+      const x = 340 - 2 * 74 + i * 74 - 32;
+      ctx.fillStyle = '#ffffff'; roundRect(ctx, x, 280, 64, 80, 12); ctx.fill();
+      ctx.font = F(52); ctx.fillStyle = '#1a1030'; ctx.textAlign = 'center'; ctx.fillText(NET.code[i], x + 32, 324);
+    }
+    const dots = '.'.repeat(1 + Math.floor(G.time * 2) % 3);
+    ctx.font = F(18); ctx.fillStyle = '#ffd24a'; ctx.fillText(NET.conn ? 'Starting...' : 'Waiting for your friend' + dots, 340, 400);
+  }
+  // join code box
+  for (let i = 0; i < 5; i++) {
+    const x = 940 - 2 * 74 + i * 74 - 32;
+    const ch = NET.joinCode[i] || '';
+    const cur = i === NET.joinCode.length && NET.role !== 'host' && Math.floor(G.time * 2) % 2 === 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(ctx, x, 260, 64, 80, 12); ctx.fill();
+    ctx.strokeStyle = cur ? '#4aa8ff' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.font = F(52); ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(ch, x + 32, 304);
+  }
+  ctx.font = '14px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#9aa4c0';
+  ctx.fillText('Type letters and numbers  •  Backspace to erase  •  Ctrl+V to paste', 940, 366);
+  // buttons (keep W/S free for typing)
+  const ue = { Enter: ev.Enter, NumpadEnter: ev.NumpadEnter, Mouse0: ev.Mouse0, ArrowUp: ev.ArrowUp, ArrowDown: ev.ArrowDown };
+  uiBegin(ue);
+  if (button(170, 430, 340, 54, NET.role === 'host' ? 'CANCEL HOSTING' : 'HOST GAME', { color: '#ff8a8a', icon: 'globe' }).click) {
+    if (NET.role === 'host') { netClose(); NET.status = ''; } else netHost();
+  }
+  if (button(770, 430, 340, 54, 'JOIN GAME', { color: '#7ab8ff', icon: 'people' }).click) netJoin(NET.joinCode);
+  if (button(W / 2 - 110, 600, 220, 48, 'BACK', { color: '#ffd24a' }).click) { netClose(); NET.status = ''; G.state = 'menu'; UI.sel = 2; }
+  uiEnd();
+  if (NET.status) {
+    ctx.font = F(19); ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9a0';
+    ctx.fillText(NET.status, W / 2, 556);
+  }
+  ctx.font = '13px Segoe UI, Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fillText('Both players use the solo controls (WASD/arrows, Space, F/J/Click). Needs internet. Works from the game files or a hosted site, not inside claude.ai.', W / 2, H - 14);
 }
 function screenOver(ev, dt) {
   ctx.fillStyle = 'rgba(8,6,24,0.62)'; ctx.fillRect(0, 0, W, H);
@@ -654,7 +750,7 @@ function screenOver(ev, dt) {
   const title = w ? `${w.name} WINS!` : 'DRAW!';
   const col = w ? w.color : '#ffffff';
   if (w) drawAvatar(W / 2, 110 + Math.sin(G.time * 4) * 6, 44, w.color, false);
-  if (w) { ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(40); ctx.textAlign = 'center'; ctx.fillText('👑', W / 2, 58 + Math.sin(G.time * 4) * 6); }
+  if (w) drawIcon(ctx, 'crown', W / 2, 56 + Math.sin(G.time * 4) * 6, 50);
   bigText(title, W / 2, 200, 78, col);
   panel(W / 2 - 330, 250, 660, 250);
   const rows = [['', 'name'], ['Damage dealt', 'dmg'], ['Damage taken', 'taken'], ['KOs', 'kos'], ['Lucky blocks opened', 'lucky'], ['Items used', 'used']];
@@ -670,8 +766,15 @@ function screenOver(ev, dt) {
     if (i) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(W / 2 - 310, y + 18, 620, 1); }
   });
   uiBegin(ev);
-  if (button(W / 2 - 230, 528, 220, 54, '↻  REMATCH', { color: '#7aff6a' }).click) startMatch(G.mode);
-  if (button(W / 2 + 10, 528, 220, 54, '⌂  MENU', { color: '#ffd24a' }).click) { G.state = 'menu'; UI.sel = 0; startDemo(); }
+  if (G.net) {
+    const host = G.net === 'host';
+    const lbl = host ? 'REMATCH' : NET.rematchAsked ? 'ASKED HOST...' : 'ASK REMATCH';
+    if (button(W / 2 - 230, 528, 220, 54, lbl, { color: '#7aff6a' }).click) { if (host) hostStartOnline(); else { netSend({ t: 'rematch' }); NET.rematchAsked = true; } }
+    if (button(W / 2 + 10, 528, 220, 54, 'LEAVE', { color: '#ffd24a' }).click) { netClose(); G.state = 'menu'; UI.sel = 0; startDemo(); }
+    uiEnd(); return;
+  }
+  if (button(W / 2 - 230, 528, 220, 54, 'REMATCH', { color: '#7aff6a' }).click) startMatch(G.mode);
+  if (button(W / 2 + 10, 528, 220, 54, 'MENU', { color: '#ffd24a' }).click) { G.state = 'menu'; UI.sel = 0; startDemo(); }
   uiEnd();
 }
 const confettiPieces = [];
@@ -690,10 +793,11 @@ function frame(now) {
     if (G.state === 'play' && G.overT <= 0) { G.state = 'pause'; UI.sel = 0; }
     else if (G.state === 'pause') G.state = 'play';
     else if (G.state === 'book' || G.state === 'controls') { G.state = 'menu'; UI.sel = 0; }
-    else if (G.state === 'over') { G.state = 'menu'; startDemo(); }
+    else if (G.state === 'online') { netClose(); NET.status = ''; G.state = 'menu'; UI.sel = 2; }
+    else if (G.state === 'over' && !G.net) { G.state = 'menu'; startDemo(); }
   }
 
-  const sim = G.state === 'play' || G.state === 'menu' || G.state === 'book' || G.state === 'controls' || G.state === 'over';
+  const sim = G.state === 'play' || G.state === 'menu' || G.state === 'book' || G.state === 'controls' || G.state === 'over' || G.state === 'online' || (G.state === 'pause' && G.net);
   if (sim) {
     acc += dt * G.slowmo;
     let n = 0;
@@ -715,6 +819,7 @@ function frame(now) {
     case 'menu': screenMenu(menuEv); break;
     case 'book': screenBook(menuEv); break;
     case 'controls': screenControls(menuEv); break;
+    case 'online': screenOnline(menuEv); break;
   }
   ctx.restore();
   requestAnimationFrame(frame);

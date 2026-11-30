@@ -3,35 +3,37 @@
 //  PLAYER: physics, effects, damage, rendering
 // ============================================================
 const EFFECTS = {
-  stun: { icon: '💫', name: 'Stunned', bad: true, color: '#ffd84a' },
-  slow: { icon: '🐌', name: 'Slowed', bad: true, color: '#8fd3ff' },
-  burn: { icon: '🔥', name: 'Burning', bad: true, color: '#ff7a2a', dot: 4 },
-  poison: { icon: '☠️', name: 'Poisoned', bad: true, color: '#8be04a', dot: 3 },
-  bleed: { icon: '🩸', name: 'Bleeding', bad: true, color: '#e0304a', dot: 4 },
-  frozen: { icon: '🧊', name: 'Frozen', bad: true, color: '#9ee8ff' },
-  bubble: { icon: '🫧', name: 'Bubbled', bad: true, color: '#a8e6ff', onEnd(p, e) { sfx('pop'); burst(p.x, p.y, 14, { speed: [80, 220], color: ['#d8f6ff', '#a8e6ff'], size: [2, 4] }); hurt(p, 5, e.src, 0, -200, { melee: false }); } },
-  timestop: { icon: '⏳', name: 'Time Stop', bad: true, color: '#c9b6ff', onEnd(p) { p.vx += p.tsVx || 0; p.vy += p.tsVy || 0; p.tsVx = p.tsVy = 0; if (Math.abs(p.vx) + Math.abs(p.vy) > 200) p.knockT = 0.4; } },
-  trapped: { icon: '🪤', name: 'Bear Trapped', bad: true, color: '#c0c0c0' },
-  tiny: { icon: '🐜', name: 'Tiny', bad: true, color: '#ff9de2' },
-  gravflip: { icon: '🙃', name: 'Gravity Flip', bad: true, color: '#c86bff' },
-  magnet: { icon: '🧲', name: 'Magnetized', bad: true, color: '#ff4a4a' },
-  bees: { icon: '🐝', name: 'Bee Swarm', bad: true, color: '#ffcc00', dot: 3 },
-  slimed: { icon: '🟢', name: 'Slimed', bad: true, color: '#5fe05f' },
-  shield: { icon: '🛡️', name: 'Shield', color: '#4ad8ff' },
-  speed: { icon: '💨', name: 'Speed', color: '#7affd4' },
-  invis: { icon: '👻', name: 'Invisible', color: '#d8d8ff' },
-  giant: { icon: '🍄', name: 'Giant', color: '#ff5a5a' },
-  lowgrav: { icon: '🪶', name: 'Feather Fall', color: '#ffffff' },
-  rage: { icon: '😡', name: 'Rage', color: '#ff3030' },
-  regen: { icon: '💚', name: 'Regen', color: '#4aff7a' },
-  vamp: { icon: '🧛', name: 'Lifesteal', color: '#ff2a55' },
-  spikes: { icon: '🌵', name: 'Spike Armor', color: '#6ccf4a' },
-  mirror: { icon: '🪞', name: 'Mirror', color: '#e0f4ff' },
-  invuln: { icon: '✨', name: 'Spawn Shield', color: '#fff27a' },
+  stun: { icon: 'star', name: 'Stunned', bad: true, color: '#ffd84a' },
+  slow: { icon: 'snowflake', name: 'Slowed', bad: true, color: '#8fd3ff' },
+  burn: { icon: 'flame', name: 'Burning', bad: true, color: '#ff7a2a', dot: 4 },
+  poison: { icon: 'poison', name: 'Poisoned', bad: true, color: '#8be04a', dot: 3 },
+  bleed: { icon: 'drop', name: 'Bleeding', bad: true, color: '#e0304a', dot: 4 },
+  frozen: { icon: 'icecube', name: 'Frozen', bad: true, color: '#9ee8ff' },
+  bubble: { icon: 'bubblegun', name: 'Bubbled', bad: true, color: '#a8e6ff', onEnd(p, e) { sfx('pop'); burst(p.x, p.y, 14, { speed: [80, 220], color: ['#d8f6ff', '#a8e6ff'], size: [2, 4] }); hurt(p, 5, e.src, 0, -200, { melee: false }); } },
+  timestop: { icon: 'timestop', name: 'Time Stop', bad: true, color: '#c9b6ff', onEnd(p) { p.vx += p.tsVx || 0; p.vy += p.tsVy || 0; p.tsVx = p.tsVy = 0; if (Math.abs(p.vx) + Math.abs(p.vy) > 200) p.knockT = 0.4; } },
+  trapped: { icon: 'beartrap', name: 'Bear Trapped', bad: true, color: '#c0c0c0' },
+  tiny: { icon: 'shrink', name: 'Tiny', bad: true, color: '#ff9de2' },
+  gravflip: { icon: 'gravflip', name: 'Gravity Flip', bad: true, color: '#c86bff' },
+  magnet: { icon: 'magnet', name: 'Magnetized', bad: true, color: '#ff4a4a' },
+  bees: { icon: 'bees', name: 'Bee Swarm', bad: true, color: '#ffcc00', dot: 3 },
+  slimed: { icon: 'slime', name: 'Slimed', bad: true, color: '#5fe05f' },
+  shield: { icon: 'shield', name: 'Shield', color: '#4ad8ff' },
+  speed: { icon: 'speed', name: 'Speed', color: '#7affd4' },
+  invis: { icon: 'cloak', name: 'Invisible', color: '#d8d8ff' },
+  giant: { icon: 'mushroom', name: 'Giant', color: '#ff5a5a' },
+  lowgrav: { icon: 'feather', name: 'Feather Fall', color: '#ffffff' },
+  rage: { icon: 'rage', name: 'Rage', color: '#ff3030' },
+  regen: { icon: 'plus', name: 'Regen', color: '#4aff7a' },
+  vamp: { icon: 'vampire', name: 'Lifesteal', color: '#ff2a55' },
+  spikes: { icon: 'spikes', name: 'Spike Armor', color: '#6ccf4a' },
+  mirror: { icon: 'mirror', name: 'Mirror', color: '#e0f4ff' },
+  invuln: { icon: 'sparkle', name: 'Spawn Shield', color: '#fff27a' },
+  dance: { icon: 'disco', name: 'Dancing', bad: true, color: '#ff9ad0' },
+  chicken: { icon: 'chicken', name: 'Chicken', bad: true, color: '#ffffff' },
 };
 function hasEff(p, n) { return !!(p && p.effects && p.effects[n]); }
 function addEffect(p, name, dur, data = {}) {
-  if (!p || p.dead) return false;
+  if (!p || p.dead || G.net === 'client') return false;
   const def = EFFECTS[name];
   if (def.bad && (p.invuln > 0 || hasEff(p, 'shield'))) {
     if (hasEff(p, 'shield')) { shieldPing(p); }
@@ -43,7 +45,7 @@ function addEffect(p, name, dur, data = {}) {
   if (e) { e.t = Math.max(e.t, dur); e.max = Math.max(e.max, dur); Object.assign(e, data); }
   else {
     p.effects[name] = { t: dur, max: dur, acc: 0, ...data };
-    if (dur > 0.6) floatText(p.x, p.y - p.r - 26, def.icon + ' ' + def.name, def.bad ? '#ff8a8a' : '#8affb0', 15, { vy: -60, life: 1.1 });
+    if (dur > 0.6) { floatText(p.x, p.y - p.r - 26, def.name, def.bad ? '#ff8a8a' : '#8affb0', 15, { vy: -60, life: 1.1 }); netEvent({ t: 'eff', i: p.i, n: name }); }
   }
   return true;
 }
@@ -55,8 +57,21 @@ function shieldPing(p) {
 }
 
 // ---------- damage ----------
+function hitFx(t, amt, o = {}) {
+  t.hitFlash = o.dot ? 0.05 : 0.13;
+  const shown = amt < 1 ? (+amt).toFixed(1) : Math.round(amt);
+  floatText(t.x + rand(-12, 12), t.y - t.r - 8, '' + shown, o.dot ? (o.color || '#ff9a6a') : (amt >= 15 ? '#ffdd44' : '#ffffff'), o.dot ? 14 : 18 + Math.min(20, amt * 0.7));
+  if (!o.dot) {
+    burst(t.x, t.y, 6 + Math.min(14, amt), { type: 'spark', speed: [150, 500], life: [0.15, 0.4], size: [2, 4], color: ['#ffffff', '#fff2a8', t.color], glow: true });
+    burst(t.x, t.y, 4, { speed: [60, 200], life: [0.3, 0.6], size: [2, 5], color: t.color, grav: 600 });
+    sfx(amt >= 15 ? 'bighit' : 'hit');
+    shake(Math.min(16, 2 + amt * 0.45));
+    if (amt >= 15) G.hitstop = Math.max(G.hitstop, 0.07);
+    t.sqx = 1.3; t.sqy = 0.75;
+  }
+}
 function hurt(t, amt, src, kx = 0, ky = 0, o = {}) {
-  if (!t || t.dead) return false;
+  if (!t || t.dead || G.net === 'client') return false;
   if (t.invuln > 0) return false;
   if (hasEff(t, 'shield') && !o.dot) { shieldPing(t); t.vx += kx * 0.12; t.vy += ky * 0.12; return false; }
   if (src && src !== t && src.effects) {
@@ -70,10 +85,9 @@ function hurt(t, amt, src, kx = 0, ky = 0, o = {}) {
   amt = Math.round(amt * 10) / 10;
   if (amt > 0) {
     t.hp -= amt;
-    t.hitFlash = o.dot ? 0.05 : 0.13;
     t.stats.taken += amt;
-    const shown = amt < 1 ? amt.toFixed(1) : Math.round(amt);
-    floatText(t.x + rand(-12, 12), t.y - t.r - 8, '' + shown, o.dot ? (o.color || '#ff9a6a') : (amt >= 15 ? '#ffdd44' : '#ffffff'), o.dot ? 14 : 18 + Math.min(20, amt * 0.7));
+    hitFx(t, amt, o);
+    netEvent({ t: 'hit', i: t.i, a: amt, d: o.dot ? 1 : 0, c: o.color });
     if (src && src !== t && src.stats) {
       src.stats.dmg += amt;
       if (hasEff(src, 'vamp')) {
@@ -92,22 +106,25 @@ function hurt(t, amt, src, kx = 0, ky = 0, o = {}) {
       t.onGround = false;
     }
   }
-  if (!o.dot && amt > 0) {
-    burst(t.x, t.y, 6 + Math.min(14, amt), { type: 'spark', speed: [150, 500], life: [0.15, 0.4], size: [2, 4], color: ['#ffffff', '#fff2a8', t.color], glow: true });
-    burst(t.x, t.y, 4, { speed: [60, 200], life: [0.3, 0.6], size: [2, 5], color: t.color, grav: 600 });
-    sfx(amt >= 15 ? 'bighit' : 'hit');
-    shake(Math.min(16, 2 + amt * 0.45));
-    if (amt >= 15) G.hitstop = Math.max(G.hitstop, 0.07);
-    t.sqx = 1.3; t.sqy = 0.75;
-  }
   if (t.hp <= 0) { t.hp = 0; ko(t, src && src !== t ? src : t.lastHitBy, false); }
   return true;
 }
 
 function ko(p, killer, fell) {
-  if (p.dead) return;
+  if (p.dead || G.net === 'client') return;
   p.dead = true; p.lives--; p.respawnT = 2.0; p.stats.deaths++;
   if (killer && killer !== p && killer.stats) killer.stats.kos++;
+  koFx(p, fell);
+  netEvent({ t: 'ko', i: p.i, x: Math.round(p.x), y: Math.round(p.y), fell: fell ? 1 : 0 });
+  const who = p.name;
+  let msg;
+  if (killer && killer !== p) msg = fell ? `${killer.name} knocked ${who} out!` : `${killer.name} destroyed ${who}!`;
+  else msg = fell ? `${who} fell into the void!` : `${who} was KO'd!`;
+  G.feed.unshift({ text: msg, color: killer && killer !== p ? killer.color : '#ffffff', t: 4 });
+  if (G.feed.length > 4) G.feed.pop();
+  p.effects = {}; p.dash = null; p.grapple = null; p.slam = false; p.channel = 0; p.whip = null; p.swing = null;
+}
+function koFx(p, fell) {
   const bx = clamp(p.x, 10, WORLD_W - 10), by = clamp(p.y, -100, WORLD_H - 10);
   sfx('ko'); shake(22); G.hitstop = 0.12;
   // big blast
@@ -116,13 +133,6 @@ function ko(p, killer, fell) {
   burst(bx, by, 30, { speed: [100, 700], life: [0.5, 1.2], size: [4, 10], color: [p.color, shade(p.color, 0.3)], glow: true, drag: 2.5 });
   P({ type: 'ring', x: bx, y: by, size: 10, grow: 260, lw: 14, life: 0.5, color: p.color, glow: true, important: true });
   P({ type: 'flash', x: bx, y: by, size: 380, life: 0.35, color: p.color, glow: true, important: true });
-  const who = p.name;
-  let msg;
-  if (killer && killer !== p) msg = fell ? `${killer.name} knocked ${who} out!` : `${killer.name} destroyed ${who}!`;
-  else msg = fell ? `${who} fell into the void!` : `${who} was KO'd!`;
-  G.feed.unshift({ text: msg, color: killer && killer !== p ? killer.color : '#ffffff', t: 4 });
-  if (G.feed.length > 4) G.feed.pop();
-  p.effects = {}; p.dash = null; p.grapple = null; p.slam = false; p.channel = 0; p.whip = null; p.swing = null;
 }
 
 // ---------- player ----------
@@ -149,28 +159,53 @@ class Player {
     this.sqx = 1; this.sqy = 1; this.blinkT = rand(1, 4); this.blink = 0; this.lookX = this.facing; this.lookY = 0;
     this.punchCd = 0; this.swing = null; this.whip = null; this.dash = null; this.grapple = null; this.slam = false; this.channel = 0;
     this.effects = {}; this.lastHitBy = null; this.lastHitT = 0; this.jetSnd = 0; this.pendingGifts = 0; this.spin = 0; this.rs = 20;
-    this.wasGround = false; this.jumping = false; this.selT = 0;
-    if (!first) {
-      burst(this.x, this.y, 24, { type: 'star', speed: [60, 260], life: [0.5, 1], size: [3, 6], color: ['#ffffff', '#fff27a', this.color], glow: true });
-      P({ type: 'ring', x: this.x, y: this.y, size: 6, grow: 80, lw: 6, life: 0.45, color: this.color, glow: true });
+    this.wasGround = false; this.jumping = false; this.selT = 0; this.hist = []; this.histT = 0; this.recoil = 0; this.portalCd = 0;
+    if (!first) this.spawnFx();
+  }
+  spawnFx() {
+    burst(this.x, this.y, 24, { type: 'star', speed: [60, 260], life: [0.5, 1], size: [3, 6], color: ['#ffffff', '#fff27a', this.color], glow: true });
+    P({ type: 'ring', x: this.x, y: this.y, size: 6, grow: 80, lw: 6, life: 0.45, color: this.color, glow: true });
+  }
+  // guest-side animation only (no physics): the host's snapshots drive position and state
+  animate(dt) {
+    this.recoil = Math.max(0, (this.recoil || 0) - dt);
+    this.hitFlash -= dt; this.selT -= dt;
+    if (this.slotPop) for (let i = 0; i < 5; i++) this.slotPop[i] = Math.max(0, this.slotPop[i] - dt * 3);
+    this.hpLag = this.hpLag > this.hp ? Math.max(this.hp, this.hpLag - dt * 40) : this.hp;
+    this.rs = approach(this.rs, this.targetR(), dt * 40);
+    if (this.dead) return;
+    if (this.spin > 0) this.spin = Math.max(0, this.spin - dt * 3);
+    this.blinkT -= dt; if (this.blinkT <= 0) { this.blink = 0.12; this.blinkT = rand(2, 5); } this.blink -= dt;
+    const foe = this.enemy();
+    let lx = this.facing, ly = 0;
+    if (foe && !hasEff(foe, 'invis')) { const dx = foe.x - this.x, dy = foe.y - this.y, d = Math.hypot(dx, dy) || 1; if (Math.sign(dx) === this.facing || d < 200) { lx = dx / d; ly = dy / d; } }
+    this.lookX = lerp(this.lookX, lx, 0.15); this.lookY = lerp(this.lookY, ly, 0.15);
+    if (this.swing) { this.swing.t += dt; if (this.swing.t >= this.swing.dur) this.swing = null; }
+    if (this.whip) { this.whip.t += dt; if (this.whip.t >= this.whip.dur) this.whip = null; }
+    const it = this.item();
+    if (it && it.def.id === 'jetpack' && !this.onGround && this.vy < -100 && Math.random() < 0.8) {
+      const fx = this.x - this.facing * this.r * 0.7, fy = this.y + this.r * 0.4;
+      P({ x: fx + rand(-3, 3), y: fy + 6, vx: rand(-40, 40), vy: rand(250, 420), life: rand(0.15, 0.3), size: rand(4, 7), color: pick(['#ffdd55', '#ff9a2a', '#ff5a1a']), glow: true });
     }
+    if (this.dash && Math.random() < 0.7) P({ type: 'dot', x: this.x, y: this.y, size: this.r, color: this.color, life: 0.22, alpha: 0.35, shrink: false });
+    this.effectParticles(dt);
   }
   get r() { return this.rs; }
-  targetR() { let r = 20; if (hasEff(this, 'giant')) r *= 1.6; if (hasEff(this, 'tiny')) r *= 0.6; return r; }
+  targetR() { let r = 20; if (hasEff(this, 'giant')) r *= 1.6; if (hasEff(this, 'tiny')) r *= 0.6; if (hasEff(this, 'chicken')) r *= 0.85; return r; }
   item() { return this.slots[this.sel]; }
   enemy() {
     let best = null, bd = 1e9;
     for (const o of G.players) { if (o === this || o.dead) continue; const d = dist(this.x, this.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
     return best;
   }
-  locked() { const e = this.effects; return !!(e.stun || e.frozen || e.bubble || e.timestop || e.trapped); }
+  locked() { const e = this.effects; return !!(e.stun || e.frozen || e.bubble || e.timestop || e.trapped || e.dance); }
   maxJumps() { return hasEff(this, 'lowgrav') ? 4 : 2; }
   freeSlot() { for (let i = 0; i < 5; i++) if (!this.slots[i]) return i; return -1; }
   give(def, silent) {
     const i = this.freeSlot(); if (i < 0) return false;
     this.slots[i] = newInst(def);
     this.slotPop = this.slotPop || [0, 0, 0, 0, 0]; this.slotPop[i] = 1;
-    if (!silent) toast(this, def.icon, def.name, RARITY[def.rarity].color);
+    if (!silent) toast(this, def.id, def.name, RARITY[def.rarity].color);
     return true;
   }
   removeSlot(i) {
@@ -184,14 +219,18 @@ class Player {
 
   useItem() {
     const inst = this.item();
+    if (hasEff(this, 'chicken')) { if (this.punchCd <= 0) { this.punchCd = 0.4; floatText(this.x, this.y - this.r - 24, 'Bawk!', '#ffffff', 16); sfx('pop'); } return; }
     if (!inst) { this.punch(); return; }
     if (inst.cd > 0) return;
     const def = inst.def;
     if (!def.use) { if (def.hint) floatText(this.x, this.y - this.r - 30, def.hint, '#ffffff', 14); return; }
+    const pre = { t: 'use', i: this.i, id: def.id, x: Math.round(this.x), y: Math.round(this.y), f: this.facing, vx: Math.round(this.vx), vy: Math.round(this.vy), en: inst.data.energy };
     const ok = def.use(this, inst);
     if (ok) {
+      netEvent(pre);
       this.stats.used++;
       inst.cd = def.cd;
+      if (HOLD[def.id] && HOLD[def.id].gun) this.recoil = 0.16;
       if (inst.uses !== Infinity) {
         inst.uses--;
         if (inst.uses <= 0) { const idx = this.slots.indexOf(inst); if (idx >= 0) this.removeSlot(idx); }
@@ -204,6 +243,7 @@ class Player {
     if (this.punchCd > 0) return;
     this.punchCd = 0.32; this.swing = { t: 0, dur: 0.16, kind: 'punch' };
     sfx('whoosh');
+    netEvent({ t: 'punch', i: this.i, f: this.facing });
     meleeHit(this, 50, 30, e => { hurt(e, 5, this, this.facing * 420, -240, { melee: true }); burst(e.x - this.facing * e.r, e.y, 6, { type: 'star', speed: [80, 200], life: [0.2, 0.4], size: [3, 5], color: '#ffffff', glow: true }); });
   }
 
@@ -215,7 +255,8 @@ class Player {
     }
     const inp = this.inp;
     // timers
-    this.punchCd -= dt; this.hitFlash -= dt; this.invuln -= dt; this.dropT -= dt; this.knockT -= dt; this.lastHitT -= dt; this.selT -= dt;
+    this.punchCd -= dt; this.hitFlash -= dt; this.invuln -= dt; this.dropT -= dt; this.knockT -= dt; this.lastHitT -= dt; this.selT -= dt; this.portalCd -= dt; this.recoil = Math.max(0, this.recoil - dt);
+    this.histT -= dt; if (this.histT <= 0) { this.histT = 0.1; this.hist.push({ x: this.x, y: this.y, hp: this.hp }); if (this.hist.length > 30) this.hist.shift(); }
     if (this.lastHitT <= 0) this.lastHitBy = null;
     for (const s of this.slots) if (s && s.cd > 0) s.cd -= dt;
     if (this.slotPop) for (let i = 0; i < 5; i++) this.slotPop[i] = Math.max(0, this.slotPop[i] - dt * 3);
@@ -270,6 +311,7 @@ class Player {
       d.t -= dt;
       this.vx = this.facing * d.speed; this.vy = d.grav ? this.vy + GRAV * dt : 0;
       if (Math.random() < 0.7) P({ type: 'dot', x: this.x, y: this.y, size: this.r, color: this.color, life: 0.22, alpha: 0.35, shrink: false });
+      if (d.kind === 'cannon') { P({ x: this.x - this.facing * this.r, y: this.y + rand(-8, 8), vx: -this.facing * 200, vy: rand(-40, 40), life: 0.3, size: rand(4, 7), color: pick(['#ffdd55', '#ff8a2a']), glow: true }); P({ type: 'smoke', x: this.x, y: this.y, vx: 0, vy: -20, life: 0.6, size: 7, color: '#999999', shrink: false }); }
       if (d.kind === 'charger') P({ type: 'spark', x: this.x + rand(-10, 10), y: this.y + rand(-this.r, this.r), vx: -this.facing * 600, vy: rand(-40, 40), life: 0.2, size: 3, color: '#7af0ff', glow: true });
       for (const o of G.players) {
         if (o === this || o.dead || d.hits.includes(o)) continue;
@@ -305,7 +347,7 @@ class Player {
     // ---- horizontal movement ----
     let move = locked ? 0 : (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     let mult = 1;
-    if (e.slow) mult *= 0.5; if (e.speed) mult *= 1.6; if (e.slimed) mult *= 0.42; if (e.tiny) mult *= 1.12; if (e.giant) mult *= 0.92;
+    if (e.chicken) mult *= 0.75; if (e.slow) mult *= 0.5; if (e.speed) mult *= 1.6; if (e.slimed) mult *= 0.42; if (e.tiny) mult *= 1.12; if (e.giant) mult *= 0.92;
     const maxS = 330 * mult;
     let accel = (this.onGround ? 2900 : 1800) * Math.max(0.6, mult);
     if (this.knockT > 0) accel *= 0.22;
@@ -319,17 +361,17 @@ class Player {
     // ---- jumping ----
     if (this.onGround) { this.coyote = 0.1; this.jumpsUsed = 0; } else this.coyote -= dt;
     if (inp.jumpP) this.jumpBuf = 0.13; else this.jumpBuf -= dt;
-    const jumpMul = e.slimed ? 0.65 : e.lowgrav ? 0.9 : 1;
+    const jumpMul = (e.slimed ? 0.65 : e.lowgrav ? 0.9 : 1) * (e.chicken ? 0.85 : 1);
     if (this.jumpBuf > 0 && !locked) {
       if (this.onGround || this.coyote > 0) {
         this.vy = -720 * jumpMul; this.jumpsUsed = 1; this.coyote = 0; this.jumpBuf = 0; this.onGround = false; this.jumping = true;
-        this.sqx = 0.7; this.sqy = 1.35; sfx('jump');
+        this.sqx = 0.7; this.sqy = 1.35; sfx('jump'); netEvent({ t: 'jump', i: this.i, d: 0 });
         burst(this.x, this.y + this.r, 6, { type: 'smoke', speed: [30, 90], angle: -Math.PI / 2, spread: 1.4, life: [0.3, 0.5], size: [5, 8], color: '#e8e8e8', shrink: false });
         if (e.gravflip) this.vy = 600;
       } else if (!jet && this.jumpsUsed < this.maxJumps()) {
         this.vy = -640 * jumpMul; this.jumpsUsed = Math.max(2, this.jumpsUsed + 1); this.jumpBuf = 0; this.jumping = true;
         if (e.gravflip) this.vy = 560;
-        this.sqx = 0.75; this.sqy = 1.3; this.spin = 1; sfx('djump');
+        this.sqx = 0.75; this.sqy = 1.3; this.spin = 1; sfx('djump'); netEvent({ t: 'jump', i: this.i, d: 1 });
         P({ type: 'ring', x: this.x, y: this.y + this.r, size: 6, grow: 30, lw: 4, life: 0.3, color: '#ffffff' });
         burst(this.x, this.y + this.r, 8, { speed: [60, 160], angle: Math.PI / 2, spread: 1, life: [0.2, 0.4], size: [2, 4], color: ['#ffffff', this.color] });
       }
@@ -378,6 +420,20 @@ class Player {
         if (imp > 500) sfx('land');
       }
       if (this.slam) this.slamLand();
+      const pit = this.item();
+      if (pit && pit.def.id === 'pogo' && !locked && !inp.down) { this.vy = -920 * jumpMul; this.onGround = false; this.jumpsUsed = 1; this.sqx = 1.35; this.sqy = 0.7; sfx('spring'); }
+    }
+    const pogo = this.item();
+    if (pogo && pogo.def.id === 'pogo' && !locked) {
+      if (this.onGround && !inp.down) { this.vy = -920 * jumpMul; this.onGround = false; this.jumpsUsed = 1; this.sqx = 1.35; this.sqy = 0.7; sfx('spring'); }
+      if (this.vy > 150) for (const o of G.players) {
+        if (o === this || o.dead) continue;
+        if (Math.abs(o.x - this.x) < o.r + 8 && this.y < o.y && o.y - this.y < this.r + o.r + 10) {
+          hurt(o, 14, this, this.facing * 250, 380, { melee: true }); this.vy = -1050; sfx('bonk');
+          floatText(o.x, o.y - o.r - 24, 'STOMP!', '#ffe14a', 24);
+          burst(o.x, o.y - o.r, 10, { type: 'star', speed: [80, 240], color: '#ffe080', glow: true });
+        }
+      }
     }
     this.wasGround = this.onGround;
 
@@ -502,7 +558,9 @@ class Player {
     if (e.regen && ch(6)) floatText(x + rand(-r, r), y - r * 0.5, '+', '#4aff7a', 16, { vy: -60, life: 0.7 });
     if (e.rage && ch(20)) P({ x: x + rand(-r, r), y: y + r * 0.6, vx: 0, vy: rand(-180, -80), life: 0.4, size: rand(3, 6), color: '#ff2a2a', glow: true });
     if (e.speed && ch(40)) P({ type: 'dot', x, y, size: r, color: this.color, life: 0.18, alpha: 0.25, shrink: false });
-    if (e.lowgrav && ch(4)) P({ type: 'emoji', text: '🪶', x: x + rand(-r, r), y: y + rand(-r, r), vx: rand(-20, 20), vy: 30, life: 1.2, size: 12, shrink: false });
+    if (e.dance && ch(6)) P({ type: 'text', text: pick(['♪', '♫']), x: x + rand(-r, r), y: y - r, vx: rand(-30, 30), vy: -70, life: 0.9, size: 18, color: pick(['#ff9ad0', '#9ae8ff', '#fff27a']), grav: 0, shrink: false });
+    if (e.chicken && ch(3)) P({ type: 'square', x, y, vx: rand(-60, 60), vy: rand(-60, 0), life: 0.8, size: 4, color: '#ffffff', grav: 300, vr: 6 });
+    if (e.lowgrav && ch(4)) P({ type: 'icon', icon: 'feather', x: x + rand(-r, r), y: y + rand(-r, r), vx: rand(-20, 20), vy: 30, life: 1.2, size: 12, shrink: false });
     if (e.slimed && ch(10)) P({ x: x + rand(-r, r), y: y + r * 0.6, vx: 0, vy: 30, grav: 400, life: 0.6, size: rand(2, 4), color: '#5fe05f' });
     if (e.vamp && ch(6)) P({ x: x + rand(-r, r), y: y + rand(-r, r), vx: 0, vy: -40, life: 0.6, size: 2.5, color: '#ff2a55', glow: true });
     if (e.invis && ch(6) && Math.random() < 0.4) P({ type: 'star', x: x + rand(-r, r), y: y + rand(-r, r), vx: 0, vy: -10, life: 0.4, size: 2, color: '#ffffff', glow: true, alpha: 0.4 });
@@ -545,17 +603,25 @@ class Player {
     const trapSpin = e.stun && this.knockT > 0 ? G.time * 15 : 0;
     ctx.rotate(spinA + trapSpin + clamp(this.vx / 3000, -0.15, 0.15));
     ctx.scale(this.sqx, this.sqy);
-    // body
-    const col = e.timestop ? '#8a8a9a' : this.color;
-    const gr = ctx.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.1, 0, 0, r * 1.05);
-    gr.addColorStop(0, shade(col, 0.45)); gr.addColorStop(0.55, col); gr.addColorStop(1, shade(col, -0.35));
-    ctx.fillStyle = gr;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = shade(col, -0.6); ctx.stroke();
-    // shine
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-r * 0.38, -r * 0.5, r * 0.22, r * 0.13, -0.6, 0, TAU); ctx.fill();
-    // face
-    this.drawFace(ctx, r);
+    if (e.dance) { ctx.rotate(Math.sin(G.time * 12) * 0.45); ctx.translate(0, -Math.abs(Math.sin(G.time * 12)) * 6); }
+    if (e.chicken) {
+      // cursed: a chicken (wearing the player's color on its comb)
+      ctx.scale(this.facing, 1);
+      drawIcon(ctx, 'chicken', 0, -2, r * 2.6);
+      ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(-r * 0.2, r * 0.35, r * 0.22, 0, TAU); ctx.fill();
+    } else {
+      // body
+      const col = e.timestop ? '#8a8a9a' : this.color;
+      const gr = ctx.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.1, 0, 0, r * 1.05);
+      gr.addColorStop(0, shade(col, 0.45)); gr.addColorStop(0.55, col); gr.addColorStop(1, shade(col, -0.35));
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = shade(col, -0.6); ctx.stroke();
+      // shine
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-r * 0.38, -r * 0.5, r * 0.22, r * 0.13, -0.6, 0, TAU); ctx.fill();
+      // face
+      this.drawFace(ctx, r);
+    }
     // hit flash
     if (this.hitFlash > 0) { ctx.globalAlpha = alpha * Math.min(1, this.hitFlash * 8); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.globalAlpha = alpha; }
     if (e.slimed) { ctx.fillStyle = 'rgba(80,220,80,0.45)'; ctx.beginPath(); ctx.arc(0, r * 0.3, r * 0.9, 0, Math.PI); ctx.fill(); }
@@ -595,8 +661,7 @@ class Player {
     if (e.stun || e.trapped) {
       for (let k = 0; k < 3; k++) {
         const a = G.time * 5 + k * TAU / 3;
-        ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('⭐', x + Math.cos(a) * r * 1.1, y - r - 8 + Math.sin(a) * 5);
+        drawIcon(ctx, 'star', x + Math.cos(a) * r * 1.1, y - r - 8 + Math.sin(a) * 5, 13, a);
       }
     }
     if (e.bees) {
@@ -609,8 +674,7 @@ class Player {
       }
     }
     if (e.timestop) {
-      ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('⏳', x, y - r - 16);
+      drawIcon(ctx, 'timestop', x, y - r - 18, 22);
     }
     // charger bar
     const it = this.item();
@@ -687,8 +751,10 @@ class Player {
         ctx.beginPath(); ctx.arc(h.x + this.facing * ext, h.y, 7, 0, TAU); ctx.fill(); ctx.stroke();
         return;
       }
-      // slash arc
-      const rad = sw.kind === 'hammer' ? 70 : 78;
+      // slash arc: the weapon sweeps from overhead down to the front, blade pointing outward
+      const id = it ? it.def.id : 'sword';
+      const hold = HOLD[id] || {};
+      const rad = sw.kind === 'hammer' ? 70 : sw.kind === 'saber' ? 88 : 78;
       const a0 = -1.3, a1 = 1.1;
       const cur = lerp(a0, a1, easeOut(k));
       ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.facing, 1);
@@ -696,27 +762,36 @@ class Player {
       for (let i = 0; i < 6; i++) {
         const aa = cur - i * 0.14;
         if (aa < a0) break;
-        ctx.strokeStyle = sw.kind === 'hammer' ? `rgba(255,210,140,${0.5 - i * 0.08})` : `rgba(200,240,255,${0.6 - i * 0.09})`;
-        ctx.lineWidth = 10 - i * 1.4;
+        ctx.strokeStyle = sw.kind === 'hammer' ? `rgba(255,210,140,${0.5 - i * 0.08})` : sw.kind === 'saber' ? `rgba(90,220,255,${0.75 - i * 0.11})` : `rgba(200,240,255,${0.6 - i * 0.09})`;
+        ctx.lineWidth = (sw.kind === 'saber' ? 14 : 10) - i * 1.4;
         ctx.beginPath(); ctx.arc(0, 0, rad, aa - 0.14, aa); ctx.stroke();
       }
       ctx.globalCompositeOperation = 'source-over';
       ctx.rotate(cur);
-      ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(sw.kind === 'hammer' ? 34 : 28); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.translate(rad * 0.62, 0); ctx.rotate(Math.PI / 4);
-      ctx.fillText(it ? it.def.icon : '⚔️', 0, 0);
+      ctx.translate(rad * 0.6, 0); ctx.rotate(hold.swing !== undefined ? hold.swing : Math.PI / 4);
+      drawIcon(ctx, id, 0, 0, (sw.kind === 'hammer' ? 42 : 36) * (hold.s || 1));
       ctx.restore();
       return;
     }
     if (!it) return;
+    const id = it.def.id;
     ctx.save();
-    ctx.translate(h.x, h.y + Math.sin(G.time * 4) * 1.5);
-    ctx.scale(-this.facing, 1);
-    const sz = it.def.id === 'jetpack' ? 18 : 20;
-    if (it.def.id === 'jetpack') { ctx.restore(); ctx.save(); ctx.translate(this.x - this.facing * this.r * 0.8, this.y + 2); ctx.scale(-this.facing, 1); }
-    ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(sz); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (it.cd > 0 || (it.data && it.data.out)) ctx.globalAlpha = 0.45;
-    ctx.fillText(it.def.icon, 0, 0);
+    if (it.cd > 0 || (it.data && it.data.out)) ctx.globalAlpha = 0.5;
+    if (id === 'jetpack') {
+      // worn on the back
+      ctx.translate(this.x - this.facing * this.r * 0.75, this.y + 2); ctx.scale(this.facing, 1);
+      drawIcon(ctx, id, 0, 0, 24);
+    } else if (id === 'pogo') {
+      // stands under the player
+      ctx.translate(this.x, this.y + this.r + 6); ctx.rotate(clamp(this.vx / 1500, -0.3, 0.3));
+      drawIcon(ctx, id, 0, 0, 42);
+    } else {
+      const hold = HOLD[id] || {};
+      ctx.translate(h.x, h.y + Math.sin(G.time * 4) * 1.2);
+      ctx.scale(this.facing, 1);
+      ctx.rotate((hold.rot || 0) - (this.recoil || 0) * 2.2);
+      drawIcon(ctx, id, (hold.dx || 0) - (this.recoil || 0) * 20, 0, 26 * (hold.s || 1));
+    }
     ctx.restore();
   }
   drawWhip(ctx) {

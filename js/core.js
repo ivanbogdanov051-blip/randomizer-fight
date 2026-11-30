@@ -153,9 +153,8 @@ function drawParts(ctx, glowPass) {
       case 'flash':
         ctx.drawImage(glowSprite(p.color), p.x - p.size * t, p.y - p.size * t, p.size * 2 * t, p.size * 2 * t);
         break;
-      case 'emoji':
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot * 0.2);
-        ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.text, 0, 0); ctx.restore();
+      case 'icon':
+        drawIcon(ctx, p.icon, p.x, p.y, s * 2, p.rot * 0.2);
         break;
       case 'text': {
         const age = 1 - t;
@@ -175,8 +174,7 @@ function drawParts(ctx, glowPass) {
         const bw = tw + 46, bh = 34;
         ctx.fillStyle = 'rgba(10,12,30,0.82)'; roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 12); ctx.fill();
         ctx.strokeStyle = p.color; ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.font = EMOJI(20); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(p.icon, -bw / 2 + 20, 1);
+        drawIcon(ctx, p.icon, -bw / 2 + 20, 1, 24); ctx.textBaseline = 'middle';
         ctx.font = F(p.size); ctx.fillStyle = p.color; ctx.textAlign = 'left';
         ctx.fillText(p.text, -bw / 2 + 36, 1);
         ctx.restore();
