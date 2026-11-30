@@ -718,7 +718,8 @@ function screenOnline(ev) {
     ctx.font = F(52); ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(ch, x + 32, 304);
   }
   ctx.font = '14px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#9aa4c0';
-  ctx.fillText('Type letters and numbers  •  Backspace to erase  •  Ctrl+V to paste', 940, 366);
+  ctx.fillText(typeof TOUCH !== 'undefined' && TOUCH.on ? 'Tap the boxes to type the code' : 'Type letters and numbers  •  Backspace to erase  •  Ctrl+V to paste', 940, 366);
+  if (ev.Mouse0 && NET.role !== 'host' && mouse.x > 940 - 190 && mouse.x < 940 + 190 && mouse.y > 255 && mouse.y < 345 && typeof touchPromptCode === 'function' && TOUCH.on) touchPromptCode();
   // buttons (keep W/S free for typing)
   const ue = { Enter: ev.Enter, NumpadEnter: ev.NumpadEnter, Mouse0: ev.Mouse0, ArrowUp: ev.ArrowUp, ArrowDown: ev.ArrowDown };
   uiBegin(ue);
@@ -821,6 +822,7 @@ function frame(now) {
     case 'controls': screenControls(menuEv); break;
     case 'online': screenOnline(menuEv); break;
   }
+  if (typeof drawTouch === 'function') drawTouch();
   ctx.restore();
   requestAnimationFrame(frame);
 }

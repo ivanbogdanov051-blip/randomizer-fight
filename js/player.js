@@ -199,7 +199,7 @@ class Player {
     return best;
   }
   locked() { const e = this.effects; return !!(e.stun || e.frozen || e.bubble || e.timestop || e.trapped || e.dance); }
-  maxJumps() { return hasEff(this, 'lowgrav') ? 4 : 2; }
+  maxJumps() { const it = this.item(); return (hasEff(this, 'lowgrav') ? 4 : 2) + (it && it.def.id === 'wings' ? 4 : 0); }
   freeSlot() { for (let i = 0; i < 5; i++) if (!this.slots[i]) return i; return -1; }
   give(def, silent) {
     const i = this.freeSlot(); if (i < 0) return false;
@@ -317,7 +317,7 @@ class Player {
         if (o === this || o.dead || d.hits.includes(o)) continue;
         if (dist(this.x, this.y, o.x, o.y) < this.r + o.r + 4) {
           d.hits.push(o);
-          hurt(o, d.dmg, this, this.facing * d.kb, -420, { melee: true });
+          hurt(o, d.dmg, this, this.facing * d.kb, -420, { melee: true }); if (d.onHit) d.onHit(o);
           burst(o.x, o.y, 16, { type: 'spark', speed: [200, 600], color: d.kind === 'charger' ? ['#7af0ff', '#ffffff'] : ['#ffffff', '#ffe08a'], glow: true });
         }
       }
@@ -401,6 +401,7 @@ class Player {
     if (e.bubble) { this.vy = approach(this.vy, -100, 1500 * dt); this.vx *= 0.94; }
     else if (e.timestop) { this.vx = 0; this.vy = 0; }
     else this.vy += g * dt;
+    if (it && it.def.id === 'wings' && inp.jump && !locked && this.vy > 140 && !e.gravflip) { this.vy = approach(this.vy, 140, 3000 * dt); if (Math.random() < 0.2) P({ type: 'dot', x: this.x + rand(-20, 20), y: this.y, vx: 0, vy: 40, life: 0.4, size: 3, color: '#ffffff', alpha: 0.6 }); }
     const term = inp.down ? 1500 : 1250;
     this.vy = clamp(this.vy, -1800, term);
     if (e.trapped) { this.x = e.trapped.x; this.vx = 0; if (this.vy < 0) this.vy = 0; }
@@ -586,6 +587,12 @@ class Player {
     if (e.giant) glow(ctx, x, y, r * 2.2, '#ff8a5a', 0.25);
     if (this.dash && this.dash.kind === 'charger') glow(ctx, x, y, r * 3, '#3ad8ff', 0.8);
     if (e.timestop) glow(ctx, x, y, r * 2.5, '#9a7aff', 0.4);
+    const wi = this.item();
+    if (wi && wi.def.id === 'wings' && alpha > 0.2) {
+      const flap = Math.sin(G.time * (this.onGround ? 3 : 16)) * 0.2;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x - this.facing * r * 0.2, y - r * 0.35); ctx.scale(this.facing, 1 + flap);
+      drawIcon(ctx, 'wings', 0, 0, r * 3.4); ctx.restore();
+    }
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -777,7 +784,9 @@ class Player {
     const id = it.def.id;
     ctx.save();
     if (it.cd > 0 || (it.data && it.data.out)) ctx.globalAlpha = 0.5;
-    if (id === 'jetpack') {
+    if (id === 'wings') {
+      // drawn behind the body in draw()
+    } else if (id === 'jetpack') {
       // worn on the back
       ctx.translate(this.x - this.facing * this.r * 0.75, this.y + 2); ctx.scale(this.facing, 1);
       drawIcon(ctx, id, 0, 0, 24);

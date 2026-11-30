@@ -297,6 +297,7 @@ class HumanCtrl {
     const anyE = list => list.some(k => ev[k]);
     let slot = -1;
     m.slots.forEach((k, i) => { if (ev[k]) slot = i; });
+    if (m.touch) for (let i = 0; i < 5; i++) if (ev['TSlot' + (i + 1)]) slot = i;
     return {
       left: any(m.left), right: any(m.right), jump: any(m.jump), down: any(m.down),
       jumpP: anyE(m.jump), downP: anyE(m.down), useP: anyE(m.use), use: any(m.use),

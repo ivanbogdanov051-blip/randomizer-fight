@@ -1,0 +1,119 @@
+'use strict';
+// ============================================================
+//  TOUCH CONTROLS (phones / tablets)
+//  In menus a tap acts like a mouse click; during a match an on-screen
+//  joystick + buttons write virtual keys (TLeft, TJump, ...) into `keys`.
+// ============================================================
+const TOUCH = { on: false, pts: new Map(), stick: null };
+const TBTN = [
+  { id: 'TJump', label: 'JUMP', x: 1172, y: 612, r: 64, col: '#7aff6a' },
+  { id: 'TUse', label: 'USE', x: 1030, y: 640, r: 54, col: '#ff8a5a' },
+  { id: 'TNext', label: 'SWAP', x: 1188, y: 470, r: 38, col: '#4aa8ff' },
+  { id: 'TDrop', label: 'DROP', x: 1066, y: 520, r: 30, col: '#bbbbbb' },
+];
+const TPAUSE = { x: 760, y: 40, r: 24 };
+for (const m of [KEYMAPS.solo, KEYMAPS.p1]) {
+  m.left.push('TLeft'); m.right.push('TRight'); m.down.push('TDown'); m.jump.push('TJump');
+  m.use.push('TUse'); m.next.push('TNext'); m.drop.push('TDrop'); m.touch = true;
+}
+function touchSlotRects() {
+  const x0 = (G.localIdx || 0) === 1 && G.players.length > 1 ? 906 : 26;
+  const out = []; for (let i = 0; i < 5; i++) out.push({ x: x0 + i * 70, y: 72, w: 52, h: 52 }); return out;
+}
+function touchRole(p) {
+  if (dist(p.x, p.y, TPAUSE.x, TPAUSE.y) < TPAUSE.r + 14) return 'pause';
+  for (const b of TBTN) if (dist(p.x, p.y, b.x, b.y) < b.r + 14) return b.id;
+  const rs = touchSlotRects();
+  for (let i = 0; i < 5; i++) { const r = rs[i]; if (p.x > r.x - 6 && p.x < r.x + r.w + 6 && p.y > r.y - 6 && p.y < r.y + r.h + 6) return 'TSlot' + (i + 1); }
+  if (p.x < W * 0.5 && p.y > 150) return 'stick';
+  return null;
+}
+function touchRecompute() {
+  for (const k of ['TLeft', 'TRight', 'TDown', 'TJump', 'TUse', 'TNext', 'TDrop']) keys[k] = false;
+  for (const t of TOUCH.pts.values()) {
+    if (t.role === 'stick') {
+      const dx = t.x - t.sx, dy = t.y - t.sy;
+      if (dx < -22) keys.TLeft = true; if (dx > 22) keys.TRight = true;
+      if (dy > 46) keys.TDown = true;
+      if (dy < -56 && !t.flicked) { t.flicked = true; edges.TJump = true; keys.TJump = true; }
+      if (dy > -30) t.flicked = false;
+      if (t.flicked) keys.TJump = true;
+    } else if (t.role && t.role.startsWith('T') && !t.role.startsWith('TSlot')) keys[t.role] = true;
+  }
+}
+function onTouch(e) {
+  e.preventDefault();
+  TOUCH.on = true; AudioSys.init();
+  const playing = G.state === 'play';
+  for (const ct of e.changedTouches) {
+    const p = toLogical(ct);
+    if (e.type === 'touchstart') {
+      if (!playing) {
+        mouse.x = p.x; mouse.y = p.y; mouse.moved = true; edges.Mouse0 = true;
+        TOUCH.pts.set(ct.identifier, { role: 'menu', x: p.x, y: p.y, sx: p.x, sy: p.y, ly: p.y });
+        // landscape + fullscreen on phones (where supported)
+        const de = document.documentElement;
+        if (!document.fullscreenElement && de.requestFullscreen && window.innerWidth < 1100) de.requestFullscreen().then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => { }); }).catch(() => { });
+        continue;
+      }
+      const role = touchRole(p);
+      TOUCH.pts.set(ct.identifier, { role, x: p.x, y: p.y, sx: p.x, sy: p.y });
+      if (role === 'pause') edges.Escape = true;
+      else if (role && role.startsWith('T')) edges[role] = true;
+    } else if (e.type === 'touchmove') {
+      const t = TOUCH.pts.get(ct.identifier); if (!t) continue;
+      t.x = p.x; t.y = p.y;
+      if (t.role === 'menu') {
+        mouse.x = p.x; mouse.y = p.y;
+        if (G.state === 'book') { UI.scroll -= (p.y - t.ly) * 1.4; }
+        t.ly = p.y;
+      }
+      if (t.role === 'stick') { const dx = t.x - t.sx, dy = t.y - t.sy, d = Math.hypot(dx, dy); if (d > 70) { t.sx = t.x - dx / d * 70; t.sy = t.y - dy / d * 70; } }
+    } else TOUCH.pts.delete(ct.identifier);
+  }
+  touchRecompute();
+}
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(ev, onTouch, { passive: false });
+
+// tap the join-code boxes on a phone to type the code
+function touchPromptCode() {
+  if (typeof window.prompt !== 'function') return;
+  const c = (window.prompt('Enter the 5-character game code:', NET.joinCode) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (c) NET.joinCode = c;
+}
+
+function drawTouch() {
+  if (!TOUCH.on) return;
+  if (window.innerHeight > window.innerWidth) {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, H / 2 - 60, W, 120);
+    ctx.font = F(44); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd24a';
+    ctx.fillText('Turn your phone sideways!', W / 2, H / 2); ctx.textBaseline = 'alphabetic';
+  }
+  if (G.state !== 'play') return;
+  ctx.save();
+  // pause
+  ctx.globalAlpha = 0.7; ctx.fillStyle = 'rgba(20,20,40,0.6)'; ctx.beginPath(); ctx.arc(TPAUSE.x, TPAUSE.y, TPAUSE.r, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(TPAUSE.x - 8, TPAUSE.y - 9, 5, 18); ctx.fillRect(TPAUSE.x + 3, TPAUSE.y - 9, 5, 18);
+  // stick
+  let st = null; for (const t of TOUCH.pts.values()) if (t.role === 'stick') st = t;
+  const bx = st ? st.sx : 170, by = st ? st.sy : 590;
+  ctx.globalAlpha = st ? 0.55 : 0.3;
+  ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(bx, by, 74, 0, TAU); ctx.fill(); ctx.stroke();
+  const kx = st ? st.x : bx, ky = st ? st.y : by;
+  ctx.globalAlpha = st ? 0.85 : 0.45; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(kx, ky, 34, 0, TAU); ctx.fill();
+  if (!st) { ctx.font = F(16); ctx.textAlign = 'center'; ctx.fillStyle = '#1a1030'; ctx.fillText('MOVE', bx, by + 6); }
+  // buttons
+  for (const b of TBTN) {
+    const down = keys[b.id];
+    ctx.globalAlpha = down ? 0.85 : 0.5;
+    ctx.fillStyle = rgba(b.col, down ? 0.6 : 0.3); ctx.strokeStyle = b.col; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (down ? 0.94 : 1), 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.9; ctx.font = F(b.r > 40 ? 22 : 15); ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
+    ctx.fillText(b.label, b.x, b.y + (b.r > 40 ? 8 : 5));
+  }
+  // show what USE will do
+  const me = G.players[G.localIdx || 0];
+  if (me && !me.dead) { const it = me.item(); if (it) { ctx.globalAlpha = 0.9; drawIcon(ctx, it.def.id, 1030, 584, 30); } }
+  ctx.restore();
+}
