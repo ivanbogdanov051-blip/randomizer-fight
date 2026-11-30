@@ -263,7 +263,7 @@ function drawWorld() {
   drawWorldFog(ctx);
   if (world.dirty) renderTiles();
   // tile drop shadow, then tiles
-  if (Q.lvl > 0) { ctx.globalAlpha = 0.28; ctx.drawImage(world.shadow, 7, 9); ctx.globalAlpha = 1; }
+  ctx.globalAlpha = 0.28; ctx.drawImage(world.shadow, 7, 9); ctx.globalAlpha = 1;
   ctx.drawImage(world.canvas, 0, 0);
   for (const o of G.objs) if (o.layer === 0 && o.draw) o.draw(ctx);
   for (const b of G.lucky) drawLucky(ctx, b);
@@ -275,7 +275,7 @@ function drawWorld() {
   // screen effects
   if (G.players.some(p => hasEff(p, 'timestop'))) { ctx.fillStyle = 'rgba(110,90,170,0.18)'; ctx.fillRect(VL, VT, VR - VL, VB - VT); }
   if (G.tsFx > 0) { ctx.fillStyle = `rgba(200,180,255,${G.tsFx * 0.35})`; ctx.fillRect(VL, VT, VR - VL, VB - VT); }
-  if (Q.lvl >= 2) ctx.drawImage(getVignette(), VL, VT, VR - VL, VB - VT);
+  ctx.drawImage(getVignette(), VL, VT, VR - VL, VB - VT);
   for (const p of G.players) {
     if (!p.isBot && !p.dead && p.hp < 30 && !G.demo && (!G.net || p.i === G.localIdx)) {
       const a = (0.2 + Math.sin(G.time * 8) * 0.1) * (1 - p.hp / 30);
@@ -805,9 +805,9 @@ function autoQuality(rawDt) {
   perf.t += rawDt; perf.n++;
   if (perf.t < 2) return;
   const avg = perf.t / perf.n; perf.t = 0; perf.n = 0;
-  if (avg > 0.024) { perf.bad++; perf.good = 0; } else if (avg < 0.0175) { perf.good++; perf.bad = 0; } else { perf.bad = 0; perf.good = 0; }
+  if (avg > 0.028) { perf.bad++; perf.good = 0; } else if (avg < 0.0175) { perf.good++; perf.bad = 0; } else { perf.bad = 0; perf.good = 0; }
   if (perf.bad >= 2 && Q.lvl > 0) { Q.lvl--; perf.bad = 0; resize(); }
-  else if (perf.good >= 8 && Q.lvl < (IS_TOUCH ? 1 : 2)) { Q.lvl++; perf.good = 0; resize(); }
+  else if (perf.good >= 5 && Q.lvl < 2) { Q.lvl++; perf.good = 0; resize(); }
 }
 function frame(now) {
   const rawDt = Math.max(0, (now - last) / 1000);

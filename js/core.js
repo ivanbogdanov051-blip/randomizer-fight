@@ -6,8 +6,9 @@ const W = 1280, H = 720;
 // visible area in logical units (wider/taller than W x H on screens that aren't 16:9)
 let VL = 0, VR = W, VT = 0, VB = H;
 const IS_TOUCH = typeof window !== 'undefined' && (('ontouchstart' in window) || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
-// graphics quality: 2 = high, 1 = medium, 0 = low. Phones start at medium and it adapts to the frame rate.
-const Q = { lvl: IS_TOUCH ? 1 : 2, auto: true, dpr: [1, 1.75, 2], parts: [450, 1000, 2600], skip: [0.55, 0.3, 0] };
+// graphics quality: every device starts at full quality with all effects.
+// If the frame rate is too low it only lowers resolution / particle amount a bit — effects are never switched off.
+const Q = { lvl: 2, auto: true, dpr: [1.4, 1.7, 2], parts: [1500, 2000, 2600], skip: [0.2, 0.08, 0] };
 const TILE = 32, COLS = 60, ROWS = 34;
 const WORLD_W = COLS * TILE, WORLD_H = ROWS * TILE;
 const GRAV = 1900;
