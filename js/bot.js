@@ -122,7 +122,7 @@ class BotCtrl {
     let lb = null, lbd = 1e9;
     for (const b of G.lucky) {
       if (b.opened) continue;
-      const d = Math.abs(b.x - p.x) + Math.abs(b.y - p.y) * 1.6;
+      const d = (Math.abs(b.x - p.x) + Math.abs(b.y - p.y) * 1.6) * (b.dia ? 0.55 : 1);
       if (d < lbd && !b.vy && groundBelow(b.x, b.y, 600) !== null) { lbd = d; lb = b; }
     }
     const fd = tgt ? dist(p.x, p.y, tgt.x, tgt.y) : 1e9;

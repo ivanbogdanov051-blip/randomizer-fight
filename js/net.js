@@ -111,13 +111,13 @@ function snapshot(includeTiles) {
     t: 'snap', cd: r1(G.countdown), mt: r1(G.matchTime), st: G.state === 'over' || G.overT > 0 ? (G.state === 'over' ? 'over' : 'ending') : 'play',
     win: G.winner ? G.winner.i : -1,
     feed: G.feed.map(f => [f.text, f.color, r1(f.t)]),
-    lucky: G.lucky.map(b => [Math.round(b.x), Math.round(b.y)]),
+    lucky: G.lucky.map(b => [Math.round(b.x), Math.round(b.y), b.dia ? 1 : 0]),
     ev: NET.events,
     p: G.players.map(p => ({
       x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.facing, hp: r1(p.hp), lv: p.lives, ml: p.maxLives,
       d: p.dead ? 1 : 0, inv: r1(p.invuln), sel: p.sel, og: p.onGround ? 1 : 0, kt: r1(p.knockT), ch: r1(p.channel), sl: p.slam ? 1 : 0,
       ds: p.dash ? p.dash.kind : 0, gr: p.grapple ? [Math.round(p.grapple.x), Math.round(p.grapple.y)] : 0, sq: [r1(p.sqx), r1(p.sqy)], sp: r1(p.spin),
-      s: p.slots.map(it => it ? [it.def.id, it.uses === Infinity ? -1 : it.uses, r1(it.cd), it.data.energy !== undefined ? Math.round(it.data.energy) : it.data.fuel !== undefined ? r1(it.data.fuel) : it.data.out ? 1 : 0] : 0),
+      s: p.slots.map(it => it ? [it.def.id, it.uses === Infinity ? -1 : it.uses, r1(it.cd), it.data.energy !== undefined ? Math.round(it.data.energy) : it.data.fuel !== undefined ? r1(it.data.fuel) : it.data.out ? 1 : 0, it.diamond ? 1 : 0] : 0),
       ef: Object.keys(p.effects).map(n => [n, r1(p.effects[n].t), r1(p.effects[n].max)]),
       stt: [Math.round(p.stats.dmg), Math.round(p.stats.taken), p.stats.kos, p.stats.deaths, p.stats.lucky, p.stats.used],
     })),
@@ -180,10 +180,10 @@ function applySnapshot(s) {
   G.feed = s.feed.map(f => ({ text: f[0], color: f[1], t: f[2] }));
   // lucky blocks
   const old = G.lucky;
-  G.lucky = s.lucky.map(([x, y]) => {
+  G.lucky = s.lucky.map(([x, y, d]) => {
     const o = old.find(b => Math.abs(b.x - x) < 2 && Math.abs(b.y - y) < 40);
-    if (o) { o.x = x; o.y = y; return o; }
-    return { x, y, vy: 0, born: 0, bob: rand(TAU), opened: false, fullT: 0 };
+    if (o) { o.x = x; o.y = y; o.dia = !!d; return o; }
+    return { x, y, vy: 0, born: 0, bob: rand(TAU), opened: false, fullT: 0, dia: !!d };
   });
   if (s.tiles) {
     for (let i = 0; i < s.tiles.length; i++) world.tiles[i] = s.tiles.charCodeAt(i) - 48;
@@ -202,7 +202,7 @@ function applySnapshot(s) {
       const def = ITEMS[sl[0]]; if (!def) { p.slots[k] = null; return; }
       let it = p.slots[k];
       if (!it || it.def !== def) { it = newInst(def); p.slots[k] = it; p.slotPop = p.slotPop || [0, 0, 0, 0, 0]; p.slotPop[k] = 1; }
-      it.uses = sl[1] < 0 ? Infinity : sl[1]; it.cd = sl[2];
+      it.uses = sl[1] < 0 ? Infinity : sl[1]; it.cd = sl[2]; it.diamond = !!sl[4];
       if (def.id === 'charger') it.data.energy = sl[3]; else if (def.id === 'jetpack') it.data.fuel = sl[3]; else if (def.id === 'boomerang') it.data.out = !!sl[3];
     });
     const ef = {};
@@ -233,8 +233,8 @@ function applyEvent(e) {
     case 'hit': if (p) hitFx(p, e.a, { dot: !!e.d, color: e.c }); break;
     case 'eff': if (p && EFFECTS[e.n]) floatText(p.x, p.y - p.r - 26, EFFECTS[e.n].name, EFFECTS[e.n].bad ? '#ff8a8a' : '#8affb0', 15, { vy: -60, life: 1.1 }); break;
     case 'ko': if (p) { p.x = e.x; p.y = e.y; koFx(p, !!e.fell); } break;
-    case 'lucky': { const def = ITEMS[e.id]; if (p && def) { luckyFx(e.x, e.y, def); toast(p, def.id, def.name, RARITY[def.rarity].color); } break; }
-    case 'lspawn': luckySpawnFx(e.x, e.y); break;
+    case 'lucky': { const def = ITEMS[e.id]; if (p && def) { luckyFx(e.x, e.y, def, !!e.d); toast(p, def.id, (e.d ? 'DIAMOND ' : '') + def.name, e.d ? '#6af0ff' : RARITY[def.rarity].color); } break; }
+    case 'lspawn': luckySpawnFx(e.x, e.y, !!e.d); break;
     case 'jump': if (p) { p.sqx = 0.7; p.sqy = 1.35; sfx(e.d ? 'djump' : 'jump'); } break;
     case 'flash': G.flash = e.a; G.flashColor = e.c; break;
   }

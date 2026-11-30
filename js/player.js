@@ -201,9 +201,10 @@ class Player {
   locked() { const e = this.effects; return !!(e.stun || e.frozen || e.bubble || e.timestop || e.trapped || e.dance); }
   maxJumps() { const it = this.item(); return (hasEff(this, 'lowgrav') ? 4 : 2) + (it && it.def.id === 'wings' ? 4 : 0); }
   freeSlot() { for (let i = 0; i < 5; i++) if (!this.slots[i]) return i; return -1; }
-  give(def, silent) {
+  give(def, silent, diamond) {
     const i = this.freeSlot(); if (i < 0) return false;
     this.slots[i] = newInst(def);
+    if (diamond) makeDiamond(this.slots[i]);
     this.slotPop = this.slotPop || [0, 0, 0, 0, 0]; this.slotPop[i] = 1;
     if (!silent) toast(this, def.id, def.name, RARITY[def.rarity].color);
     return true;
@@ -229,7 +230,7 @@ class Player {
     if (ok) {
       netEvent(pre);
       this.stats.used++;
-      inst.cd = def.cd;
+      inst.cd = def.cd * (inst.diamond && inst.uses === Infinity ? 0.65 : 1);
       if (HOLD[def.id] && HOLD[def.id].gun) this.recoil = 0.16;
       if (inst.uses !== Infinity) {
         inst.uses--;

@@ -48,16 +48,20 @@ function spawnLucky() {
     const u = tileAt(tx, ty + 1); if (!(isSolidT(u) || u === T.PLANK)) continue;
     if (G.players.some(p => !p.dead && dist(p.x, p.y, s.x, s.y) < 130)) continue;
     if (G.lucky.some(b => dist(b.x, b.y, s.x, s.y) < 140)) continue;
-    G.lucky.push({ x: s.x, y: s.y + 1, vy: 0, born: 0, bob: rand(TAU), opened: false, fullT: 0 });
-    luckySpawnFx(s.x, s.y);
-    netEvent({ t: 'lspawn', x: s.x, y: s.y });
+    const dia = !G.lucky.some(b => b.dia) && Math.random() < 0.13;
+    G.lucky.push({ x: s.x, y: s.y + 1, vy: 0, born: 0, bob: rand(TAU), opened: false, fullT: 0, dia });
+    luckySpawnFx(s.x, s.y, dia);
+    netEvent({ t: 'lspawn', x: s.x, y: s.y, d: dia ? 1 : 0 });
+    if (dia && !G.demo) { G.feed.unshift({ text: 'A DIAMOND lucky block appeared!', color: '#6af0ff', t: 3.5 }); if (G.feed.length > 4) G.feed.pop(); }
     return;
   }
 }
-function luckySpawnFx(x, y) {
-  P({ type: 'flash', x, y, size: 90, life: 0.4, color: '#ffd24a', glow: true });
-  burst(x, y, 14, { type: 'star', speed: [60, 200], color: ['#ffe27a', '#ffffff'], glow: true });
-  for (let i = 0; i < 12; i++) P({ type: 'dot', x: x + rand(-10, 10), y: y - rand(0, 300), vx: 0, vy: 300, life: 0.4, size: 3, color: '#ffe27a', glow: true });
+function luckySpawnFx(x, y, dia) {
+  const c = dia ? '#6af0ff' : '#ffe27a';
+  P({ type: 'flash', x, y, size: dia ? 150 : 90, life: 0.4, color: dia ? '#6af0ff' : '#ffd24a', glow: true });
+  burst(x, y, dia ? 26 : 14, { type: 'star', speed: [60, dia ? 320 : 200], color: [c, '#ffffff'], glow: true });
+  for (let i = 0; i < 12; i++) P({ type: 'dot', x: x + rand(-10, 10), y: y - rand(0, 300), vx: 0, vy: 300, life: 0.4, size: 3, color: c, glow: true });
+  if (dia) { sfx('power'); for (let i = 0; i < 2; i++) P({ type: 'ring', x, y, size: 10 + i * 16, grow: 120, lw: 5, life: 0.5 + i * 0.1, color: '#6af0ff', glow: true }); }
 }
 function updateLucky(dt) {
   if (!G.demo || true) {
@@ -71,7 +75,7 @@ function updateLucky(dt) {
     const gy = groundBelow(b.x, b.y + 14, 4000);
     if (gy === null || b.y + 15 < gy - 0.5) { b.vy += GRAV * dt; b.y += b.vy * dt; if (gy !== null && b.y + 15 > gy) { b.y = gy - 15; b.vy = 0; } }
     if (b.y > WORLD_H + 100) { G.lucky.splice(i, 1); continue; }
-    if (Math.random() < dt * 3) P({ type: 'star', x: b.x + rand(-18, 18), y: b.y + rand(-18, 18), vx: 0, vy: -20, life: 0.6, size: rand(2, 4), color: '#fff3b0', glow: true });
+    if (Math.random() < dt * (b.dia ? 9 : 3)) P({ type: 'star', x: b.x + rand(-20, 20), y: b.y + rand(-20, 20), vx: 0, vy: -20, life: 0.6, size: rand(2, 4), color: b.dia ? pick(['#bff8ff', '#6af0ff', '#ffffff', '#e0b0ff']) : '#fff3b0', glow: true });
     if (b.born < 0.6) continue;
     for (const p of G.players) {
       if (p.dead) continue;
@@ -83,15 +87,23 @@ function updateLucky(dt) {
   }
 }
 function openLucky(b, p) {
-  const def = randomItem();
-  p.give(def); p.stats.lucky++;
-  luckyFx(b.x, b.y, def);
-  netEvent({ t: 'lucky', i: p.i, id: def.id, x: Math.round(b.x), y: Math.round(b.y) });
-  if (def.rarity === 'L') { G.feed.unshift({ text: `${p.name} found a LEGENDARY ${def.name}!`, color: '#ffc23a', t: 4 }); if (G.feed.length > 4) G.feed.pop(); }
+  const def = b.dia ? randomDiamondItem() : randomItem();
+  p.give(def, true, b.dia); p.stats.lucky++;
+  toast(p, def.id, (b.dia ? 'DIAMOND ' : '') + def.name, b.dia ? '#6af0ff' : RARITY[def.rarity].color);
+  luckyFx(b.x, b.y, def, b.dia);
+  netEvent({ t: 'lucky', i: p.i, id: def.id, x: Math.round(b.x), y: Math.round(b.y), d: b.dia ? 1 : 0 });
+  if (b.dia) { G.feed.unshift({ text: p.name + ' cracked a DIAMOND block: ' + def.name + '!', color: '#6af0ff', t: 4 }); if (G.feed.length > 4) G.feed.pop(); }
+  else if (def.rarity === 'L') { G.feed.unshift({ text: `${p.name} found a LEGENDARY ${def.name}!`, color: '#ffc23a', t: 4 }); if (G.feed.length > 4) G.feed.pop(); }
 }
-function luckyFx(x, y, def) {
+function luckyFx(x, y, def, dia) {
   const b = { x, y };
   sfx('lucky');
+  if (dia) {
+    sfx('shield'); shake(8); G.flash = 0.3; G.flashColor = '#bff8ff';
+    burst(x, y, 14, { type: 'square', speed: [150, 420], life: [0.6, 1.1], size: [6, 11], color: ['#bff8ff', '#6af0ff', '#2ab8e8', '#ffffff'], grav: 1200, bvy: -200 });
+    for (let i = 0; i < 3; i++) P({ type: 'ring', x, y, size: 10 + i * 20, grow: 170, lw: 6, life: 0.6 + i * 0.1, color: '#6af0ff', glow: true });
+    burst(x, y, 24, { type: 'star', speed: [100, 420], life: [0.5, 1], size: [3, 7], color: ['#6af0ff', '#ffffff', '#e0b0ff'], glow: true });
+  }
   const rc = RARITY[def.rarity].color;
   burst(b.x, b.y, 6, { type: 'square', speed: [150, 350], life: [0.6, 1], size: [8, 12], color: ['#ffd24a', '#e8a21a'], grav: 1200, bvy: -200 });
   burst(b.x, b.y, 30, { type: 'square', speed: [100, 420], life: [0.6, 1.3], size: [3, 6], color: ['#ff4a6a', '#4ad8ff', '#ffe14a', '#7aff6a', '#c86bff', '#ffffff'], grav: 600, drag: 1.5 });
@@ -103,7 +115,40 @@ function luckyFx(x, y, def) {
     for (let i = 0; i < 3; i++) P({ type: 'ring', x: b.x, y: b.y, size: 10 + i * 20, grow: 160, lw: 6, life: 0.6 + i * 0.1, color: '#ffc23a', glow: true });
   } else if (def.rarity === 'E') shake(4);
 }
+function drawDiamondBlock(ctx, b) {
+  const s = Math.max(0.01, easeOutBack(b.born)) * 32;
+  const x = b.x, y = b.y + Math.sin(b.bob) * 3 - 3;
+  glow(ctx, x, y, s * 2.4, '#6af0ff', 0.5 + 0.2 * Math.sin(b.bob * 2));
+  glow(ctx, x, y, s * 1.2, '#ffffff', 0.25);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(b.bob * 0.7) * 0.06);
+  const h = s / 2;
+  const gr = ctx.createLinearGradient(-h, -h, h, h);
+  gr.addColorStop(0, '#e8fdff'); gr.addColorStop(0.35, '#7ae8ff'); gr.addColorStop(0.7, '#2aa8e0'); gr.addColorStop(1, '#1a5ab0');
+  ctx.fillStyle = gr; roundRect(ctx, -h, -h, s, s, 5); ctx.fill();
+  // crystal facets + moving shine
+  ctx.save(); roundRect(ctx, -h, -h, s, s, 5); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(-h, -h); ctx.lineTo(0, -h); ctx.lineTo(-h, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(10,40,120,0.25)'; ctx.beginPath(); ctx.moveTo(h, h); ctx.lineTo(0, h); ctx.lineTo(h, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.moveTo(h, -h); ctx.lineTo(h, 0); ctx.lineTo(0, -h); ctx.fill();
+  const sw = ((G.time * 1.1 + b.bob * 0.1) % 2.2) * 2 - 1.2;
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.beginPath(); ctx.moveTo(sw * s - 6, -h); ctx.lineTo(sw * s + 4, -h); ctx.lineTo(sw * s - 10, h); ctx.lineTo(sw * s - 20, h); ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#0e3a7a'; roundRect(ctx, -h, -h, s, s, 5); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; roundRect(ctx, -h + 4, -h + 4, s - 8, s - 8, 3); ctx.stroke();
+  // cut gem in the middle
+  const g = s * 0.32;
+  ctx.beginPath(); ctx.moveTo(-g, -g * 0.3); ctx.lineTo(-g * 0.55, -g * 0.85); ctx.lineTo(g * 0.55, -g * 0.85); ctx.lineTo(g, -g * 0.3); ctx.lineTo(0, g * 1.05); ctx.closePath();
+  const gg = ctx.createLinearGradient(0, -g, 0, g); gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.5, '#c8f8ff'); gg.addColorStop(1, '#5ad0ff');
+  ctx.fillStyle = gg; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#0e3a7a'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-g, -g * 0.3); ctx.lineTo(g, -g * 0.3); ctx.moveTo(-g * 0.3, -g * 0.3); ctx.lineTo(0, g * 1.05); ctx.lineTo(g * 0.3, -g * 0.3);
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(14,58,122,0.6)'; ctx.stroke();
+  const tw = Math.max(0, Math.sin(G.time * 3 + b.bob));
+  if (tw > 0.6) { ctx.globalAlpha = (tw - 0.6) * 2.5; drawIcon(ctx, 'sparkle', h - 3, -h + 3, 14); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
 function drawLucky(ctx, b) {
+  if (b.dia) return drawDiamondBlock(ctx, b);
   const s = Math.max(0.01, easeOutBack(b.born)) * 30;
   const x = b.x, y = b.y + Math.sin(b.bob) * 3 - 3;
   glow(ctx, x, y, s * 1.8, '#ffc23a', 0.4 + 0.15 * Math.sin(b.bob * 2));
@@ -344,6 +389,11 @@ function drawCard(p, x0, y0) {
       const rc = RARITY[s.def.rarity].color;
       ctx.fillStyle = rgba(rc, 0.18); roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.fill();
       ctx.fillStyle = rc; ctx.fillRect(-sz / 2 + 8, sz / 2 - 4, sz - 16, 2.5);
+      if (s.diamond) {
+        ctx.fillStyle = 'rgba(106,240,255,0.16)'; roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.fill();
+        ctx.strokeStyle = 'rgba(106,240,255,' + (0.6 + Math.sin(G.time * 4 + i) * 0.3) + ')'; ctx.lineWidth = 2; roundRect(ctx, -sz / 2 + 1.5, -sz / 2 + 1.5, sz - 3, sz - 3, 9); ctx.stroke();
+        ctx.save(); ctx.translate(sz / 2 - 7, -sz / 2 + 7); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#bff8ff'; ctx.fillRect(-4, -4, 8, 8); ctx.strokeStyle = '#0e3a7a'; ctx.lineWidth = 1.5; ctx.strokeRect(-4, -4, 8, 8); ctx.restore();
+      }
       ctx.globalAlpha = (s.data && s.data.out) ? 0.35 : 1;
       drawIcon(ctx, s.def.id, 0, -1, 38);
       ctx.globalAlpha = 1;
@@ -591,8 +641,9 @@ function screenBook(ev) {
     const n = ITEM_LIST.filter(d => d.rarity === k).length;
     ctx.fillStyle = RARITY[k].color; ctx.fillText(`${RARITY[k].name} (${n})`, lx, 92); lx += 200;
   }
+  ctx.font = F(14); ctx.fillStyle = '#6af0ff'; ctx.fillText('DIAMOND lucky blocks (rare, cyan): no commons, more epics & legendaries, and DOUBLE uses (unlimited items fire 35% faster)', W / 2, 110);
   const cols = 4, cw = 292, chh = 92, gx = 12, gy = 12;
-  const x0 = (W - (cols * cw + (cols - 1) * gx)) / 2, top = 112, bottom = H - 70;
+  const x0 = (W - (cols * cw + (cols - 1) * gx)) / 2, top = 124, bottom = H - 70;
   const rows = Math.ceil(ITEM_LIST.length / cols);
   const maxScroll = Math.max(0, rows * (chh + gy) - (bottom - top));
   if (ev.WheelDown || ev.ArrowDown || ev.KeyS) UI.scroll += ev.WheelDown ? 120 : 104;

@@ -16,6 +16,16 @@ function randomItem() {
   for (const d of ITEM_LIST) { r -= RARITY[d.rarity].w; if (r <= 0) return d; }
   return ITEM_LIST[0];
 }
+// diamond lucky blocks: no commons, mostly epic / legendary
+const DIAMOND_W = { C: 0, R: 1.2, E: 5, L: 8 };
+function randomDiamondItem() {
+  let tot = 0; for (const d of ITEM_LIST) tot += DIAMOND_W[d.rarity];
+  let r = rand(tot);
+  for (const d of ITEM_LIST) { r -= DIAMOND_W[d.rarity]; if (r <= 0) return d; }
+  return ITEM_LIST[ITEM_LIST.length - 1];
+}
+// diamond items: double uses (at least +2), or 35% faster cooldown for unlimited items
+function makeDiamond(inst) { inst.diamond = true; if (inst.uses !== Infinity) inst.uses = Math.max(inst.uses * 2, inst.uses + 2); return inst; }
 function newInst(def) { return { def, uses: def.uses, cd: 0, data: def.init ? def.init() : {} }; }
 
 // ---------- helpers ----------
