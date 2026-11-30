@@ -3,6 +3,11 @@
 //  CORE: constants, math, particles, glow, audio, input
 // ============================================================
 const W = 1280, H = 720;
+// visible area in logical units (wider/taller than W x H on screens that aren't 16:9)
+let VL = 0, VR = W, VT = 0, VB = H;
+const IS_TOUCH = typeof window !== 'undefined' && (('ontouchstart' in window) || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+// graphics quality: 2 = high, 1 = medium, 0 = low. Phones start at medium and it adapts to the frame rate.
+const Q = { lvl: IS_TOUCH ? 1 : 2, auto: true, dpr: [1, 1.75, 2], parts: [450, 1000, 2600], skip: [0.55, 0.3, 0] };
 const TILE = 32, COLS = 60, ROWS = 34;
 const WORLD_W = COLS * TILE, WORLD_H = ROWS * TILE;
 const GRAV = 1900;
@@ -71,7 +76,7 @@ function glow(ctx, x, y, r, hex, a = 1) {
 const parts = [];
 const MAX_PARTS = 2600;
 function P(o) {
-  if (parts.length >= MAX_PARTS && !o.important) return null;
+  if (!o.important && (parts.length >= Q.parts[Q.lvl] || (Q.skip[Q.lvl] && Math.random() < Q.skip[Q.lvl]))) return null;
   const p = {
     x: 0, y: 0, vx: 0, vy: 0, life: 0.5, size: 4, color: '#ffffff', type: 'dot', grav: 0, drag: 0,
     rot: 0, vr: 0, glow: false, fade: true, shrink: true, alpha: 1, ...o,
@@ -136,8 +141,8 @@ function drawParts(ctx, glowPass) {
         break;
       }
       case 'square':
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color;
-        ctx.fillRect(-s / 2, -s / 2, s, s); ctx.restore();
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color;
+        ctx.fillRect(-s / 2, -s / 2, s, s); ctx.rotate(-p.rot); ctx.translate(-p.x, -p.y);
         break;
       case 'ring':
         ctx.strokeStyle = p.color; ctx.lineWidth = Math.max(0.5, (p.lw || 4) * t);

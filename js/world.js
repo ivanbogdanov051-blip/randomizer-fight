@@ -313,12 +313,26 @@ function buildBackground() {
 }
 function drawBackground(ctx) {
   const th = world.theme, cam = G.cam;
-  if (!world.skyGrad) {
-    const gr = ctx.createLinearGradient(0, 0, 0, H);
+  // sky gradient + sun/moon glow are baked into one cached image (cheap on phones)
+  const key = [VL, VR, VT, VB, th.sky].join();
+  if (!world.sky || world.skyKey !== key) {
+    const w = Math.ceil(VR - VL), h = Math.ceil(VB - VT);
+    const [cv, g] = makeCanvas(w, h);
+    g.translate(-VL, -VT);
+    const gr = g.createLinearGradient(0, 0, 0, H);
     gr.addColorStop(0, th.sky[0]); gr.addColorStop(0.6, th.sky[1]); gr.addColorStop(1, th.sky[2]);
-    world.skyGrad = gr;
+    g.fillStyle = gr; g.fillRect(VL, VT, w, h);
+    if (th.sun) { glow(g, W * 0.78, H * 0.2, 260, th.sun, 0.55); g.fillStyle = th.sun; g.beginPath(); g.arc(W * 0.78, H * 0.2, 46, 0, TAU); g.fill(); }
+    if (th.moon) {
+      const sx = W * 0.8, sy = H * 0.18;
+      glow(g, sx, sy, 200, '#8fa8ff', 0.5);
+      g.fillStyle = '#eef2ff'; g.beginPath(); g.arc(sx, sy, 40, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(150,160,210,0.5)';
+      [[-12, -8, 9], [10, 6, 7], [-4, 14, 5], [14, -14, 4]].forEach(([a, b, r]) => { g.beginPath(); g.arc(sx + a, sy + b, r, 0, TAU); g.fill(); });
+    }
+    world.sky = cv; world.skyKey = key;
   }
-  ctx.fillStyle = world.skyGrad; ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(world.sky, VL, VT);
   const t = G.time;
   if (th.stars) {
     ctx.fillStyle = '#ffffff';
@@ -326,24 +340,21 @@ function drawBackground(ctx) {
     ctx.globalAlpha = 1;
   }
   const px = (cam.x - WORLD_W / 2), py = (cam.y - WORLD_H / 2);
-  if (th.sun) {
-    const sx = W * 0.78 - px * 0.02, sy = H * 0.2 - py * 0.02;
-    glow(ctx, sx, sy, 260, th.sun, 0.55);
-    ctx.fillStyle = th.sun; ctx.beginPath(); ctx.arc(sx, sy, 46, 0, TAU); ctx.fill();
-  }
-  if (th.moon) {
-    const sx = W * 0.8 - px * 0.02, sy = H * 0.18 - py * 0.02;
-    glow(ctx, sx, sy, 200, '#8fa8ff', 0.5);
-    ctx.fillStyle = '#eef2ff'; ctx.beginPath(); ctx.arc(sx, sy, 40, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(150,160,210,0.5)';
-    [[-12, -8, 9], [10, 6, 7], [-4, 14, 5], [14, -14, 4]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(sx + a, sy + b, r, 0, TAU); ctx.fill(); });
-  }
   // clouds (far)
   for (const c of world.clouds) {
     let x = ((c.x + t * c.v - px * 0.08 * c.s) % 2800 + 2800) % 2800 - 300;
     const y = c.y - py * 0.05;
-    ctx.globalAlpha = th.cloudA * (0.5 + c.s * 0.35); ctx.fillStyle = th.cloud;
-    for (const p of c.puffs) { ctx.beginPath(); ctx.arc(x + p[0] * c.s, y + p[1] * c.s, p[2] * c.s, 0, TAU); ctx.fill(); }
+    if (!c.img) {
+      // pre-render each cloud once instead of drawing its puffs every frame
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const p of c.puffs) { x0 = Math.min(x0, (p[0] - p[2]) * c.s); x1 = Math.max(x1, (p[0] + p[2]) * c.s); y0 = Math.min(y0, (p[1] - p[2]) * c.s); y1 = Math.max(y1, (p[1] + p[2]) * c.s); }
+      const [cv, g] = makeCanvas(Math.ceil(x1 - x0) + 4, Math.ceil(y1 - y0) + 4);
+      g.fillStyle = th.cloud;
+      for (const p of c.puffs) { g.beginPath(); g.arc(p[0] * c.s - x0 + 2, p[1] * c.s - y0 + 2, p[2] * c.s, 0, TAU); g.fill(); }
+      c.img = cv; c.ox = x0 - 2; c.oy = y0 - 2;
+    }
+    ctx.globalAlpha = th.cloudA * (0.5 + c.s * 0.35);
+    ctx.drawImage(c.img, x + c.ox, y + c.oy);
   }
   ctx.globalAlpha = 1;
   // mountain layers
@@ -351,9 +362,8 @@ function drawBackground(ctx) {
   for (let L = 0; L < 3; L++) {
     const off = ((px * pars[L]) % 2400 + 2400) % 2400;
     const y = ys[L] - py * pars[L] * 0.5 + 40;
-    ctx.drawImage(world.layers[L], -off, y);
-    ctx.drawImage(world.layers[L], 2400 - off, y);
-    if (y + 520 < H) { ctx.fillStyle = shade([th.m1, th.m2, th.m3][L], -0.35); ctx.fillRect(0, y + 519, W, H - y - 519); }
+    for (let k = -1; k <= 1; k++) { const lx = k * 2400 - off; if (lx < VR && lx + 2400 > VL) ctx.drawImage(world.layers[L], lx, y); }
+    if (y + 520 < VB) { ctx.fillStyle = shade([th.m1, th.m2, th.m3][L], -0.35); ctx.fillRect(VL, y + 519, VR - VL, VB - y - 519); }
   }
 }
 function drawWorldFog(ctx) {

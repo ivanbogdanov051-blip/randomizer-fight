@@ -12,20 +12,23 @@ const TBTN = [
   { id: 'TDrop', label: 'DROP', x: 1066, y: 520, r: 30, col: '#bbbbbb' },
 ];
 const TPAUSE = { x: 760, y: 40, r: 24 };
+// buttons are laid out for a 1280x720 screen and pinned to the real right/bottom edges
+const bpos = b => ({ x: VR - (W - b.x), y: VB - (H - b.y), r: b.r });
+const ppos = () => ({ x: TPAUSE.x, y: VT + TPAUSE.y, r: TPAUSE.r });
 for (const m of [KEYMAPS.solo, KEYMAPS.p1]) {
   m.left.push('TLeft'); m.right.push('TRight'); m.down.push('TDown'); m.jump.push('TJump');
   m.use.push('TUse'); m.next.push('TNext'); m.drop.push('TDrop'); m.touch = true;
 }
 function touchSlotRects() {
-  const x0 = (G.localIdx || 0) === 1 && G.players.length > 1 ? 906 : 26;
-  const out = []; for (let i = 0; i < 5; i++) out.push({ x: x0 + i * 70, y: 72, w: 52, h: 52 }); return out;
+  const x0 = hudX((G.localIdx || 0) === 1 && G.players.length > 1 ? 1 : 0) + 12;
+  const out = []; for (let i = 0; i < 5; i++) out.push({ x: x0 + i * 70, y: VT + 72, w: 52, h: 52 }); return out;
 }
 function touchRole(p) {
-  if (dist(p.x, p.y, TPAUSE.x, TPAUSE.y) < TPAUSE.r + 14) return 'pause';
-  for (const b of TBTN) if (dist(p.x, p.y, b.x, b.y) < b.r + 14) return b.id;
+  const pp = ppos(); if (dist(p.x, p.y, pp.x, pp.y) < pp.r + 14) return 'pause';
+  for (const b of TBTN) { const q = bpos(b); if (dist(p.x, p.y, q.x, q.y) < q.r + 14) return b.id; }
   const rs = touchSlotRects();
   for (let i = 0; i < 5; i++) { const r = rs[i]; if (p.x > r.x - 6 && p.x < r.x + r.w + 6 && p.y > r.y - 6 && p.y < r.y + r.h + 6) return 'TSlot' + (i + 1); }
-  if (p.x < W * 0.5 && p.y > 150) return 'stick';
+  if (p.x < (VL + VR) * 0.5 && p.y > VT + 150) return 'stick';
   return null;
 }
 function touchRecompute() {
@@ -85,18 +88,19 @@ function touchPromptCode() {
 function drawTouch() {
   if (!TOUCH.on) return;
   if (window.innerHeight > window.innerWidth) {
-    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, H / 2 - 60, W, 120);
+    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(VL, H / 2 - 60, VR - VL, 120);
     ctx.font = F(44); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd24a';
     ctx.fillText('Turn your phone sideways!', W / 2, H / 2); ctx.textBaseline = 'alphabetic';
   }
   if (G.state !== 'play') return;
   ctx.save();
   // pause
-  ctx.globalAlpha = 0.7; ctx.fillStyle = 'rgba(20,20,40,0.6)'; ctx.beginPath(); ctx.arc(TPAUSE.x, TPAUSE.y, TPAUSE.r, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(TPAUSE.x - 8, TPAUSE.y - 9, 5, 18); ctx.fillRect(TPAUSE.x + 3, TPAUSE.y - 9, 5, 18);
+  const pp = ppos();
+  ctx.globalAlpha = 0.7; ctx.fillStyle = 'rgba(20,20,40,0.6)'; ctx.beginPath(); ctx.arc(pp.x, pp.y, pp.r, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(pp.x - 8, pp.y - 9, 5, 18); ctx.fillRect(pp.x + 3, pp.y - 9, 5, 18);
   // stick
   let st = null; for (const t of TOUCH.pts.values()) if (t.role === 'stick') st = t;
-  const bx = st ? st.sx : 170, by = st ? st.sy : 590;
+  const bx = st ? st.sx : VL + 170, by = st ? st.sy : VB - 130;
   ctx.globalAlpha = st ? 0.55 : 0.3;
   ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(bx, by, 74, 0, TAU); ctx.fill(); ctx.stroke();
@@ -104,7 +108,8 @@ function drawTouch() {
   ctx.globalAlpha = st ? 0.85 : 0.45; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(kx, ky, 34, 0, TAU); ctx.fill();
   if (!st) { ctx.font = F(16); ctx.textAlign = 'center'; ctx.fillStyle = '#1a1030'; ctx.fillText('MOVE', bx, by + 6); }
   // buttons
-  for (const b of TBTN) {
+  for (const b0 of TBTN) {
+    const b = Object.assign({}, b0, bpos(b0));
     const down = keys[b.id];
     ctx.globalAlpha = down ? 0.85 : 0.5;
     ctx.fillStyle = rgba(b.col, down ? 0.6 : 0.3); ctx.strokeStyle = b.col; ctx.lineWidth = 3;
@@ -114,6 +119,6 @@ function drawTouch() {
   }
   // show what USE will do
   const me = G.players[G.localIdx || 0];
-  if (me && !me.dead) { const it = me.item(); if (it) { ctx.globalAlpha = 0.9; drawIcon(ctx, it.def.id, 1030, 584, 30); } }
+  if (me && !me.dead) { const it = me.item(); if (it) { ctx.globalAlpha = 0.9; { const q = bpos(TBTN[1]); drawIcon(ctx, it.def.id, q.x, q.y - 56, 30); } } }
   ctx.restore();
 }

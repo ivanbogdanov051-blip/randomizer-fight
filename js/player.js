@@ -704,7 +704,7 @@ class Player {
     // whip
     if (this.whip) this.drawWhip(ctx);
     // name tag
-    if (alpha > 0.3) {
+    if (alpha > 0.3 && !this.noTag) {
       const ty = y - r - 18 - (e.stun || e.trapped ? 12 : 0);
       ctx.font = F(13); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(this.tag, x, ty); ctx.fillStyle = this.color; ctx.fillText(this.tag, x, ty);

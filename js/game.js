@@ -5,13 +5,24 @@
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 let VS = 1, VX = 0, VY = 0;
+function viewSize() {
+  const vv = window.visualViewport;
+  return [Math.round((vv && vv.width) || window.innerWidth || 1280), Math.round((vv && vv.height) || window.innerHeight || 720)];
+}
 function resize() {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.floor(window.innerWidth * dpr); canvas.height = Math.floor(window.innerHeight * dpr);
+  const [cw, ch] = viewSize();
+  const dpr = Math.min(Q.dpr[Q.lvl], window.devicePixelRatio || 1);
+  if (canvas.style) { canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px'; }
+  canvas.width = Math.floor(cw * dpr); canvas.height = Math.floor(ch * dpr);
   VS = Math.min(canvas.width / W, canvas.height / H);
   VX = (canvas.width - W * VS) / 2; VY = (canvas.height - H * VS) / 2;
+  // the game fills the whole screen: logical space just extends past 0..W / 0..H
+  VL = -VX / VS; VR = W + VX / VS; VT = -VY / VS; VB = H + VY / VS;
 }
-window.addEventListener('resize', resize); resize();
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport && window.visualViewport.addEventListener) window.visualViewport.addEventListener('resize', resize);
+resize();
 
 function toLogical(e) {
   const r = canvas.getBoundingClientRect();
@@ -218,11 +229,12 @@ function updateCam(dt) {
   for (const [x, y] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
   minX = Math.max(minX, -100); maxX = Math.min(maxX, WORLD_W + 100); minY = Math.max(minY, -150); maxY = Math.min(maxY, WORLD_H + 60);
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-  let z = Math.min(W / (maxX - minX + 620), H / (maxY - minY + 420));
-  z = clamp(z, 0.6, 1.15);
+  let z = Math.min((VR - VL) / (maxX - minX + 620), (VB - VT) / (maxY - minY + 420));
+  // phones: zoom in a little so players and items are bigger
+  z = IS_TOUCH ? clamp(z * 1.2, 0.68, 1.35) : clamp(z, 0.6, 1.15);
   const k = 1 - Math.exp(-3.2 * dt);
   G.cam.z = lerp(G.cam.z, z, k);
-  const vw = W / G.cam.z, vh = H / G.cam.z;
+  const vw = (VR - VL) / G.cam.z, vh = (VB - VT) / G.cam.z;
   let tx = cx, ty = cy;
   const xmin = vw / 2 - 160, xmax = WORLD_W + 160 - vw / 2;
   tx = xmin > xmax ? WORLD_W / 2 : clamp(tx, xmin, xmax);
@@ -251,7 +263,7 @@ function drawWorld() {
   drawWorldFog(ctx);
   if (world.dirty) renderTiles();
   // tile drop shadow, then tiles
-  ctx.globalAlpha = 0.28; ctx.drawImage(world.shadow, 7, 9); ctx.globalAlpha = 1;
+  if (Q.lvl > 0) { ctx.globalAlpha = 0.28; ctx.drawImage(world.shadow, 7, 9); ctx.globalAlpha = 1; }
   ctx.drawImage(world.canvas, 0, 0);
   for (const o of G.objs) if (o.layer === 0 && o.draw) o.draw(ctx);
   for (const b of G.lucky) drawLucky(ctx, b);
@@ -261,19 +273,19 @@ function drawWorld() {
   drawParts(ctx, true);
   ctx.restore();
   // screen effects
-  if (G.players.some(p => hasEff(p, 'timestop'))) { ctx.fillStyle = 'rgba(110,90,170,0.18)'; ctx.fillRect(0, 0, W, H); }
-  if (G.tsFx > 0) { ctx.fillStyle = `rgba(200,180,255,${G.tsFx * 0.35})`; ctx.fillRect(0, 0, W, H); }
-  ctx.drawImage(getVignette(), 0, 0);
+  if (G.players.some(p => hasEff(p, 'timestop'))) { ctx.fillStyle = 'rgba(110,90,170,0.18)'; ctx.fillRect(VL, VT, VR - VL, VB - VT); }
+  if (G.tsFx > 0) { ctx.fillStyle = `rgba(200,180,255,${G.tsFx * 0.35})`; ctx.fillRect(VL, VT, VR - VL, VB - VT); }
+  if (Q.lvl >= 2) ctx.drawImage(getVignette(), VL, VT, VR - VL, VB - VT);
   for (const p of G.players) {
     if (!p.isBot && !p.dead && p.hp < 30 && !G.demo && (!G.net || p.i === G.localIdx)) {
       const a = (0.2 + Math.sin(G.time * 8) * 0.1) * (1 - p.hp / 30);
       const gr = ctx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 0.95);
       gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(1, `rgba(255,0,0,${a})`);
-      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = gr; ctx.fillRect(VL, VT, VR - VL, VB - VT);
       break;
     }
   }
-  if (G.flash > 0) { ctx.fillStyle = rgba(G.flashColor, Math.min(0.85, G.flash)); ctx.fillRect(0, 0, W, H); }
+  if (G.flash > 0) { ctx.fillStyle = rgba(G.flashColor, Math.min(0.85, G.flash)); ctx.fillRect(VL, VT, VR - VL, VB - VT); }
 }
 
 // ---------- HUD ----------
@@ -354,7 +366,7 @@ function drawCard(p, x0, y0) {
     }
     if (sel) {
       ctx.strokeStyle = p.color; ctx.lineWidth = 3; roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.stroke();
-      ctx.shadowColor = p.color; ctx.shadowBlur = 12; ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.3; ctx.lineWidth = 8; ctx.stroke(); ctx.globalAlpha = 1;
     } else { ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1.5; roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.stroke(); }
     ctx.font = F(11); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(255,255,255,0.45)';
     if (p.ctrl instanceof HumanCtrl && p.ctrl.map.slots.length) ctx.fillText('' + (i + 1), -sz / 2 + 4, -sz / 2 + 3);
@@ -388,10 +400,11 @@ function drawCard(p, x0, y0) {
     if (ex > x0 + 372 - w) break;
   }
 }
+function hudX(i) { return i ? VR - 14 - 372 : VL + 14; }
 function drawHUD() {
   if (!G.players.length) return;
-  drawCard(G.players[0], 14, 12);
-  if (G.players[1]) drawCard(G.players[1], W - 14 - 372, 12);
+  drawCard(G.players[0], hudX(0), VT + 12);
+  if (G.players[1]) drawCard(G.players[1], hudX(1), VT + 12);
   // center: timer
   const t = G.matchTime || 0;
   const mm = Math.floor(t / 60), ss = Math.floor(t % 60);
@@ -487,7 +500,7 @@ function button(x, y, w, h, label, o = {}) {
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; roundRect(ctx, 0, 5, w, h, 14); ctx.fill();
   ctx.fillStyle = g; roundRect(ctx, 0, 0, w, h, 14); ctx.fill();
   ctx.strokeStyle = sel ? '#ffffff' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = sel ? 3 : 2; ctx.stroke();
-  if (sel) { ctx.shadowColor = col; ctx.shadowBlur = 18 + pulse * 10; ctx.stroke(); ctx.shadowBlur = 0; }
+  if (sel) { ctx.save(); ctx.globalAlpha = 0.22 + pulse * 0.12; ctx.lineWidth = 10; ctx.stroke(); ctx.globalAlpha *= 0.5; ctx.lineWidth = 18; ctx.stroke(); ctx.restore(); }
   ctx.font = F(o.size || 22); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = sel ? '#1a1030' : '#ffffff';
   const isz = Math.min(34, h * 0.72);
@@ -529,7 +542,8 @@ function drawTitle(y) {
 }
 
 function screenMenu(ev) {
-  ctx.fillStyle = 'rgba(8,6,24,0.45)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,6,24,0.45)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
+  if (typeof drawInstallHelp === 'function' && APP.help) { drawInstallHelp(ev); return; }
   drawTitle(92);
   ctx.font = F(20); ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
   ctx.fillText(`Grab lucky blocks  •  ${ITEM_LIST.length} wild items  •  5 slots  •  Knock them into the void!`, W / 2, 158);
@@ -550,10 +564,13 @@ function screenMenu(ev) {
   if (r.right) settings.lives = Math.min(9, settings.lives + 1);
   if (button(bx, y, bw, bh, 'ITEM BOOK', { color: '#c86bff', icon: 'book' }).click) { G.state = 'book'; UI.sel = 0; UI.scroll = 0; } y += gap;
   if (button(bx, y, bw, bh, 'CONTROLS', { color: '#7aff6a', icon: 'gamepad' }).click) { G.state = 'controls'; UI.sel = 0; } y += gap;
-  if (button(bx, y, bw, bh, AudioSys.muted ? 'SOUND: OFF' : 'SOUND: ON', { color: '#cccccc', size: 20, icon: AudioSys.muted ? 'soundOff' : 'soundOn' }).click) { AudioSys.muted = !AudioSys.muted; AudioSys.init(); }
+  const inst = typeof canInstall === 'function' && canInstall();
+  const sw = inst ? bw / 2 - 5 : bw;
+  if (button(bx, y, sw, bh, AudioSys.muted ? 'SOUND: OFF' : 'SOUND: ON', { color: '#cccccc', size: 20, icon: AudioSys.muted ? 'soundOff' : 'soundOn' }).click) { AudioSys.muted = !AudioSys.muted; AudioSys.init(); }
+  if (inst && button(bx + sw + 10, y, sw, bh, 'GET THE APP', { color: '#ffd24a', size: 20, icon: 'gamepad' }).click) installApp();
   uiEnd();
   ctx.font = F(14); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.textAlign = 'center';
-  ctx.fillText('Arrow keys / mouse to navigate  •  Enter to select  •  Left / Right to change options', W / 2, H - 14);
+  ctx.fillText(IS_TOUCH ? 'Tap a button to select  •  Tap the left / right side of an option to change it' : 'Arrow keys / mouse to navigate  •  Enter to select  •  Left / Right to change options', W / 2, H - 14);
 }
 function wrapText(text, x, y, maxW, lh) {
   const words = text.split(' '); let line = '', yy = y;
@@ -565,7 +582,7 @@ function wrapText(text, x, y, maxW, lh) {
   return yy;
 }
 function screenBook(ev) {
-  ctx.fillStyle = 'rgba(8,6,24,0.82)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,6,24,0.82)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
   bigText('ITEM BOOK', W / 2, 46, 52, '#ffd24a');
   // rarity legend
   ctx.font = F(16); ctx.textAlign = 'center';
@@ -631,7 +648,7 @@ function controlRows(x, y, rows) {
   }
 }
 function screenControls(ev) {
-  ctx.fillStyle = 'rgba(8,6,24,0.8)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,6,24,0.8)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
   bigText('CONTROLS', W / 2, 48, 52, '#7aff6a');
   panel(40, 86, 580, 312); panel(660, 86, 580, 312);
   ctx.font = F(22); ctx.textAlign = 'left'; ctx.fillStyle = PCOL[0]; ctx.fillText('VS BOT  (solo)', 62, 114);
@@ -659,7 +676,7 @@ function screenControls(ev) {
   uiEnd();
 }
 function screenPause(ev) {
-  ctx.fillStyle = 'rgba(8,6,24,0.6)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,6,24,0.6)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
   bigText('PAUSED', W / 2, 200, 80, '#ffffff');
   uiBegin(ev);
   const bx = W / 2 - 170, bw = 340;
@@ -676,7 +693,7 @@ function screenPause(ev) {
   uiEnd();
 }
 function screenOnline(ev) {
-  ctx.fillStyle = 'rgba(8,6,24,0.8)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,6,24,0.8)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
   bigText('ONLINE PVP', W / 2, 60, 58, '#4aa8ff');
   ctx.font = '16px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c8d0e8';
   ctx.fillText('Play against a friend on another computer. One of you hosts, the other types the code.', W / 2, 108);
@@ -737,7 +754,7 @@ function screenOnline(ev) {
   ctx.fillText('Both players use the solo controls (WASD/arrows, Space, F/J/Click). Needs internet. Works from the game files or a hosted site, not inside claude.ai.', W / 2, H - 14);
 }
 function screenOver(ev, dt) {
-  ctx.fillStyle = 'rgba(8,6,24,0.62)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,6,24,0.62)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
   if (G.confetti > 0) {
     G.confetti -= dt;
     if (Math.random() < 0.8) confettiPieces.push({ x: rand(W), y: -10, vx: rand(-60, 60), vy: rand(100, 260), r: rand(TAU), vr: rand(-8, 8), c: pick(['#ff4a6a', '#4ad8ff', '#ffe14a', '#7aff6a', '#c86bff', '#ffffff']), s: rand(6, 11) });
@@ -782,8 +799,20 @@ const confettiPieces = [];
 
 // ---------- main loop ----------
 let last = performance.now(), acc = 0, pending = {};
+const perf = { t: 0, n: 0, bad: 0, good: 0 };
+function autoQuality(rawDt) {
+  if (!Q.auto || G.state === 'pause') return;
+  perf.t += rawDt; perf.n++;
+  if (perf.t < 2) return;
+  const avg = perf.t / perf.n; perf.t = 0; perf.n = 0;
+  if (avg > 0.024) { perf.bad++; perf.good = 0; } else if (avg < 0.0175) { perf.good++; perf.bad = 0; } else { perf.bad = 0; perf.good = 0; }
+  if (perf.bad >= 2 && Q.lvl > 0) { Q.lvl--; perf.bad = 0; resize(); }
+  else if (perf.good >= 8 && Q.lvl < (IS_TOUCH ? 1 : 2)) { Q.lvl++; perf.good = 0; resize(); }
+}
 function frame(now) {
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const rawDt = Math.max(0, (now - last) / 1000);
+  let dt = Math.min(0.05, rawDt); last = now;
+  if (rawDt < 0.5) autoQuality(rawDt);
   const fe = Object.assign({}, edges);
   for (const k in edges) delete edges[k];
   Object.assign(pending, fe);
@@ -810,7 +839,7 @@ function frame(now) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(VS, 0, 0, VS, VX, VY);
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  ctx.save(); ctx.beginPath(); ctx.rect(VL, VT, VR - VL, VB - VT); ctx.clip();
   if (world.map) drawWorld();
   const menuEv = G.state === 'play' ? {} : fe;
   switch (G.state) {
