@@ -7,6 +7,7 @@ const RARITY = {
   R: { name: 'RARE', color: '#4aa8ff', w: 6 },
   E: { name: 'EPIC', color: '#c86bff', w: 3.2 },
   L: { name: 'LEGENDARY', color: '#ffc23a', w: 1.4 },
+  M: { name: 'MYTHIC', color: '#ff6af0', w: 0 }, // only from rainbow lucky blocks
 };
 const ITEMS = {}, ITEM_LIST = [];
 function defItem(id, o) { o.id = id; if (o.uses === undefined) o.uses = Infinity; if (o.cd === undefined) o.cd = 0.4; ITEMS[id] = o; ITEM_LIST.push(o); return o; }
@@ -17,7 +18,7 @@ function randomItem() {
   return ITEM_LIST[0];
 }
 // diamond lucky blocks: no commons, mostly epic / legendary
-const DIAMOND_W = { C: 0, R: 1.2, E: 5, L: 8 };
+const DIAMOND_W = { C: 0, R: 1.2, E: 5, L: 8, M: 0 };
 function randomDiamondItem() {
   let tot = 0; for (const d of ITEM_LIST) tot += DIAMOND_W[d.rarity];
   let r = rand(tot);
@@ -63,11 +64,40 @@ function steer(o, tx, ty, turn, speed, dt) {
   o.vx = Math.cos(a) * speed; o.vy = Math.sin(a) * speed;
 }
 function onGroundNear(p) { const gy = groundBelow(p.x, p.y, 200); return p.onGround || (gy !== null && gy - (p.y + p.r) < 50); }
+// ---------- aiming ----------
+// p.aimA is the aim angle (radians) when the player aims with the mouse / touch, otherwise null (= straight ahead)
+let AIM = null; // set while an item is being used with aim
+function aimOn(p) { return !!p && p.aimA !== null && p.aimA !== undefined; }
+function aimAng(p) { return aimOn(p) ? p.aimA : (p.facing > 0 ? 0 : Math.PI); }
+function aimVec(p) { const a = aimAng(p); return { x: Math.cos(a), y: Math.sin(a) }; }
+function aimOrigin(p) { if (!aimOn(p)) return p.handPos(); const v = aimVec(p); return { x: p.x + v.x * (p.r + 8), y: p.y + 2 + v.y * (p.r + 8) }; }
+function aimDev(p, a) { let d = a - (p.facing > 0 ? 0 : Math.PI); while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; }
+// march along a ray until a wall; returns end point and the first foe hit
+function rayHit(p, ox, oy, vx, vy, range, step = 7, rad = 4) {
+  let ex = ox, ey = oy, hit = null;
+  for (let d = 0; d < range; d += step) {
+    const x = ox + vx * d, y = oy + vy * d;
+    if (solidPx(x, y)) break;
+    ex = x; ey = y;
+    for (const e of foes(p)) if (dist(e.x, e.y, x, y) < e.r + rad) { hit = e; break; }
+    if (hit) break;
+  }
+  return { ex, ey, hit };
+}
 function needGround(p) { if (p.onGround) return true; floatText(p.x, p.y - p.r - 30, 'Must be on the ground!', '#ffffff', 14); sfx('empty'); return false; }
 
 // ---------- projectiles ----------
 function proj(o) {
   const pr = Object.assign({ x: 0, y: 0, vx: 0, vy: 0, r: 6, grav: 0, life: 3, age: 0, owner: null, hitTiles: true, hitPlats: false, pierce: false, isProj: true, layer: 1, rot: 0 }, o);
+  // aimed shot: rotate the projectile (and where it starts) around the shooter toward the aim
+  if (AIM && pr.owner === AIM.p && !pr.noAim) {
+    const p = AIM.p, dv = aimDev(p, AIM.a);
+    if (Math.abs(dv) > 0.01) {
+      const c = Math.cos(dv), s = Math.sin(dv), vx = pr.vx, vy = pr.vy, ox = pr.x - p.x, oy = pr.y - p.y;
+      pr.vx = vx * c - vy * s; pr.vy = vx * s + vy * c;
+      pr.x = p.x + ox * c - oy * s; pr.y = p.y + ox * s + oy * c;
+    }
+  }
   pr.update = function (dt) {
     this.age += dt; this.life -= dt;
     if (this.preUpdate) this.preUpdate(dt);
@@ -369,22 +399,15 @@ defItem('grapple', {
 defItem('laser', {
   name: 'Laser Gun', rarity: 'R', uses: 6, cd: 0.4, desc: 'Instant laser beam that hits anything in a straight line. 6 shots.', ai: { t: 'shoot', range: 1000, dy: 28 },
   use(p) {
-    const h = p.handPos(), f = p.facing;
-    let ex = h.x, hit = null;
-    for (let d = 0; d < 1250; d += 8) {
-      ex = h.x + f * d;
-      if (solidPx(ex, h.y)) break;
-      for (const e of foes(p)) if (Math.abs(e.x - ex) < e.r && Math.abs(e.y - h.y) < e.r + 4) { hit = e; break; }
-      if (hit) break;
-    }
+    const h = aimOrigin(p), f = p.facing, v = aimVec(p);
+    const { ex, ey, hit } = rayHit(p, h.x, h.y, v.x, v.y, 1250, 8, 4);
     if (hit) {
-      if (hasEff(hit, 'mirror')) { hurt(p, 12, hit, -f * 420, -180); sfx('shield'); }
-      else hurt(hit, 12, p, f * 440, -190);
-      burst(ex, h.y, 12, { type: 'spark', speed: [150, 450], color: ['#ff6a8a', '#ffffff'], glow: true });
-    } else burst(ex, h.y, 8, { type: 'spark', speed: [100, 300], color: ['#ff6a8a', '#ffffff'], glow: true, angle: f > 0 ? Math.PI : 0, spread: 1 });
-    const y = h.y;
-    addObj({ t: 0.2, layer: 1, update(dt) { this.t -= dt; return this.t > 0; }, draw(ctx) { beam(ctx, h.x, y, ex, y, '#ff2a6a', 7 * this.t / 0.2 + 1); } });
-    p.vx -= f * 90; sfx('laser'); muzzle(p, '#ff6a8a', 30);
+      if (hasEff(hit, 'mirror')) { hurt(p, 12, hit, -v.x * 420, -180); sfx('shield'); }
+      else hurt(hit, 12, p, v.x * 440 || f * 440, -190 + v.y * 200);
+      burst(ex, ey, 12, { type: 'spark', speed: [150, 450], color: ['#ff6a8a', '#ffffff'], glow: true });
+    } else burst(ex, ey, 8, { type: 'spark', speed: [100, 300], color: ['#ff6a8a', '#ffffff'], glow: true, angle: Math.atan2(-v.y, -v.x), spread: 1 });
+    addObj({ t: 0.2, layer: 1, update(dt) { this.t -= dt; return this.t > 0; }, draw(ctx) { beam(ctx, h.x, h.y, ex, ey, '#ff2a6a', 7 * this.t / 0.2 + 1); } });
+    p.vx -= v.x * 90; sfx('laser'); muzzle(p, '#ff6a8a', 30);
     return true;
   },
 });
@@ -525,7 +548,7 @@ function spawnBlackHole(x, y, owner) {
   });
 }
 defItem('blackhole', {
-  name: 'Black Hole', rarity: 'E', uses: 1, cd: 0.5, desc: 'Throw a singularity that sucks enemies in, then implodes.', ai: { t: 'auto', range: 520 },
+  name: 'Black Hole', rarity: 'E', uses: 2, cd: 1, desc: 'Throw a singularity that sucks enemies in, then implodes.', ai: { t: 'auto', range: 520 },
   use(p) {
     sfx('throw');
     const f = p.facing;
@@ -884,7 +907,7 @@ defItem('fireworks', {
 
 // ---------- TORNADO ----------
 defItem('tornado', {
-  name: 'Tornado', rarity: 'E', uses: 1, desc: 'Summon a tornado that travels forward and launches enemies upward.', ai: { t: 'shoot', range: 900, dy: 120 },
+  name: 'Tornado', rarity: 'E', uses: 2, cd: 1, desc: 'Summon a tornado that travels forward and launches enemies upward.', ai: { t: 'shoot', range: 900, dy: 120 },
   use(p) {
     sfx('whoosh');
     const f = p.facing;
@@ -1006,7 +1029,7 @@ defItem('turret', {
 
 // ---------- METEOR SHOWER ----------
 defItem('meteor', {
-  name: 'Meteor Shower', rarity: 'L', uses: 1, desc: 'Rain flaming meteors down around the enemy for 4.5s. Destroys blocks.', ai: { t: 'auto', range: 1500 },
+  name: 'Meteor Shower', rarity: 'L', uses: 2, cd: 1, desc: 'Rain flaming meteors down around the enemy for 4.5s. Destroys blocks.', ai: { t: 'auto', range: 1500 },
   use(p) {
     sfx('boom'); shake(8); G.flash = 0.2; G.flashColor = '#ff8a3a';
     floatText(p.x, p.y - p.r - 30, 'METEOR SHOWER!', '#ff9a3a', 24);
@@ -1041,15 +1064,20 @@ defItem('meteor', {
 
 // ---------- GRAVITY FLIP ----------
 defItem('gravflip', {
-  name: 'Gravity Flipper', rarity: 'E', uses: 1, desc: "Reverse the enemy's gravity for 3 seconds. Watch them fall UP!", ai: { t: 'auto', range: 1000 },
+  name: 'Gravity Flipper', rarity: 'E', uses: 2, cd: 0.7, desc: "Fire a slow gravity orb. Whoever it hits falls UP for 1.3 seconds. Dodge it!", ai: { t: 'shoot', range: 700, dy: 60 },
   use(p) {
-    const e = nearestFoe(p, 1300);
-    if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }
     sfx('tele');
-    if (addEffect(e, 'gravflip', 3)) { e.vy = -300; e.onGround = false; }
-    burst(e.x, e.y, 24, { type: 'star', speed: [60, 260], color: ['#c86bff', '#ffffff'], glow: true });
-    const sx = p.x, sy = p.y, ex = e.x, ey = e.y;
-    addObj({ t: 0.25, update(dt) { this.t -= dt; return this.t > 0; }, draw(ctx) { beam(ctx, sx, sy, ex, ey, '#c86bff', 6 * this.t / 0.25); } });
+    const f = p.facing, h = p.handPos();
+    proj({
+      x: h.x, y: h.y, vx: f * 560, vy: 0, r: 12, owner: p, life: 2,
+      onHit(e) {
+        if (addEffect(e, 'gravflip', 1.3)) { e.onGround = false; e.vy = Math.min(e.vy, -150); floatText(e.x, e.y - e.r - 26, 'FLIPPED!', '#c86bff', 22); }
+        burst(this.x, this.y, 24, { type: 'star', speed: [60, 260], color: ['#c86bff', '#ffffff'], glow: true });
+      },
+      onTile() { this.dead = true; burst(this.x, this.y, 12, { type: 'star', speed: [60, 200], color: '#c86bff', glow: true }); },
+      trail() { P({ x: this.x + rand(-6, 6), y: this.y + rand(-6, 6), vx: rand(-20, 20), vy: rand(-80, 80), life: 0.35, size: 3, color: pick(['#c86bff', '#ffffff']), glow: true }); },
+      draw(ctx) { glow(ctx, this.x, this.y, 34, '#c86bff', 0.9); drawIcon(ctx, 'gravflip', this.x, this.y, 26, this.age * 6); },
+    });
     return true;
   },
 });
@@ -1092,7 +1120,7 @@ defItem('bubblegun', {
 
 // ---------- EARTHQUAKE ----------
 defItem('earthquake', {
-  name: 'Earthquake', rarity: 'E', uses: 1, desc: 'Shake the whole arena! Grounded enemies are launched, stunned and blocks crumble.', ai: { t: 'special' },
+  name: 'Earthquake', rarity: 'E', uses: 2, cd: 1, desc: 'Shake the whole arena! Grounded enemies are launched, stunned and blocks crumble.', ai: { t: 'special' },
   use(p) {
     sfx('boom'); sfx('nuke'); shake(28); G.flash = 0.15; G.flashColor = '#ffb070';
     floatText(p.x, p.y - p.r - 30, 'EARTHQUAKE!', '#ffb070', 24);
@@ -1164,7 +1192,7 @@ defItem('saw', {
 
 // ---------- BEE HIVE ----------
 defItem('bees', {
-  name: 'Bee Hive', rarity: 'E', uses: 1, desc: 'Release an angry swarm that chases the enemy and stings them for 6s.', ai: { t: 'auto', range: 900 },
+  name: 'Bee Hive', rarity: 'E', uses: 2, cd: 1, desc: 'Release an angry swarm that chases the enemy and stings them for 6s.', ai: { t: 'auto', range: 900 },
   use(p) {
     sfx('buzz');
     proj({
@@ -1368,7 +1396,7 @@ defItem('nuke', {
 
 // ---------- MEGA LASER ----------
 defItem('megalaser', {
-  name: 'Rainbow Mega Laser', rarity: 'L', uses: 1, desc: 'Channel a colossal rainbow beam for 1.6s that melts through blocks and enemies.', ai: { t: 'shoot', range: 1300, dy: 34 },
+  name: 'Rainbow Mega Laser', rarity: 'L', uses: 2, cd: 1, desc: 'Channel a colossal rainbow beam for 1.6s that melts through blocks and enemies.', ai: { t: 'shoot', range: 1300, dy: 34 },
   use(p) {
     p.channel = 1.6; sfx('laser'); sfx('power'); shake(8);
     addObj({
@@ -1377,28 +1405,29 @@ defItem('megalaser', {
         const o = this.owner;
         if (o.dead) return false;
         this.t -= dt; this.acc += dt;
-        const f = o.facing, h = o.handPos();
-        this.x1 = h.x; this.y1 = h.y;
-        let ex = h.x;
+        const h = aimOrigin(o), v = aimVec(o);
+        this.x1 = h.x; this.y1 = h.y; this.a = Math.atan2(v.y, v.x);
+        let ex = h.x, ey = h.y;
         for (let d = 0; d < 1500; d += 8) {
-          ex = h.x + f * d;
-          for (const yy of [h.y - 12, h.y + 12]) {
-            const tx = Math.floor(ex / TILE), ty = Math.floor(yy / TILE);
+          ex = h.x + v.x * d; ey = h.y + v.y * d;
+          for (const k of [-12, 12]) {
+            const tx = Math.floor((ex - v.y * k) / TILE), ty = Math.floor((ey + v.x * k) / TILE);
             if (isBreakT(tileAt(tx, ty))) breakTile(tx, ty);
           }
-          if (solidPx(ex, h.y)) break;
+          if (solidPx(ex, ey)) break;
         }
-        this.x2 = ex;
+        this.x2 = ex; this.y2 = ey;
         if (this.acc >= 0.1) {
           this.acc = 0;
+          const L = Math.hypot(ex - h.x, ey - h.y);
           for (const e of foes(o)) {
-            const inX = f > 0 ? (e.x > h.x - e.r && e.x < ex + e.r) : (e.x < h.x + e.r && e.x > ex - e.r);
-            if (inX && Math.abs(e.y - h.y) < e.r + 24) hurt(e, 5, o, f * 560, -150);
+            const rx = e.x - h.x, ry = e.y - h.y, along = rx * v.x + ry * v.y, perp = Math.abs(rx * v.y - ry * v.x);
+            if (along > -e.r && along < L + e.r && perp < e.r + 24) hurt(e, 5, o, v.x * 560, -150 + v.y * 300);
           }
         }
         shake(5);
-        for (let k = 0; k < 3; k++) P({ x: lerp(h.x, ex, Math.random()), y: h.y + rand(-20, 20), vx: rand(-60, 60), vy: rand(-120, 120), life: 0.35, size: rand(2, 4), color: pick(['#ff4a4a', '#ffa23a', '#ffe14a', '#4aff7a', '#4ad8ff', '#c86bff']), glow: true });
-        burst(ex, h.y, 2, { type: 'spark', speed: [200, 500], color: ['#ffffff', '#ffe14a'], glow: true, life: [0.1, 0.3] });
+        for (let k = 0; k < 3; k++) { const u = Math.random(); P({ x: lerp(h.x, ex, u) + rand(-20, 20) * v.y, y: lerp(h.y, ey, u) + rand(-20, 20) * v.x, vx: rand(-60, 60), vy: rand(-120, 120), life: 0.35, size: rand(2, 4), color: pick(['#ff4a4a', '#ffa23a', '#ffe14a', '#4aff7a', '#4ad8ff', '#c86bff']), glow: true }); }
+        burst(ex, ey, 2, { type: 'spark', speed: [200, 500], color: ['#ffffff', '#ffe14a'], glow: true, life: [0.1, 0.3] });
         o.channel = Math.max(o.channel, 0.02);
         return this.t > 0;
       },
@@ -1406,16 +1435,17 @@ defItem('megalaser', {
         const k = Math.min(1, this.t * 4, (1.6 - this.t) * 8);
         const w = 26 * k * (1 + Math.sin(G.time * 40) * 0.08);
         const cols = ['#ff4a4a', '#ffa23a', '#ffe14a', '#4aff7a', '#4ad8ff', '#c86bff'];
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        const L = Math.hypot(this.x2 - this.x1, (this.y2 || this.y1) - this.y1);
+        ctx.save(); ctx.translate(this.x1, this.y1); ctx.rotate(this.a || 0); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
         cols.forEach((c, i) => {
           const off = (i - 2.5) * w * 0.28;
           ctx.strokeStyle = rgba(c, 0.55); ctx.lineWidth = w * 0.4;
-          ctx.beginPath(); ctx.moveTo(this.x1, this.y1 + off); ctx.lineTo(this.x2, this.y1 + off); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, off); ctx.lineTo(L, off); ctx.stroke();
         });
-        ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = w * 0.45; ctx.beginPath(); ctx.moveTo(this.x1, this.y1); ctx.lineTo(this.x2, this.y1); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = w * 0.45; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L, 0); ctx.stroke();
         ctx.restore();
         glow(ctx, this.x1, this.y1, 60 * k, '#ffffff', 0.8);
-        glow(ctx, this.x2, this.y1, 70 * k, '#ffe14a', 0.8);
+        glow(ctx, this.x2, this.y2 === undefined ? this.y1 : this.y2, 70 * k, '#ffe14a', 0.8);
       },
     });
     return true;

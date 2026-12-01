@@ -102,12 +102,13 @@ defItem('dragon', {
       update(dt) {
         const o = this.owner; if (o.dead) return false;
         this.t -= dt; this.tick -= dt; o.channel = Math.max(o.channel, 0.02);
-        const f = o.facing, h = o.handPos();
-        for (let i = 0; i < 4; i++) { const a = rand(-0.28, 0.28); const sp = rand(450, 700); P({ x: h.x, y: h.y - 4, vx: f * Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: rand(0.3, 0.45), size: rand(5, 10), color: pick(['#fff07a', '#ffb02a', '#ff6a1a', '#ff3a0a']), glow: true, drag: 1.5 }); }
-        if (Math.random() < 0.3) P({ type: 'smoke', x: h.x + f * 200, y: h.y - 20, vx: f * 100, vy: -60, life: 0.7, size: 10, color: '#4a4a52', shrink: false });
+        const h = aimOrigin(o), A = aimAng(o);
+        for (let i = 0; i < 4; i++) { const a = A + rand(-0.28, 0.28); const sp = rand(450, 700); P({ x: h.x, y: h.y - 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: rand(0.3, 0.45), size: rand(5, 10), color: pick(['#fff07a', '#ffb02a', '#ff6a1a', '#ff3a0a']), glow: true, drag: 1.5 }); }
+        if (Math.random() < 0.3) P({ type: 'smoke', x: h.x + Math.cos(A) * 200, y: h.y + Math.sin(A) * 200 - 20, vx: Math.cos(A) * 100, vy: -60, life: 0.7, size: 10, color: '#4a4a52', shrink: false });
         if (this.tick <= 0) {
           this.tick = 0.15; sfx('jet');
-          for (const e of foes(o)) { const dx = (e.x - o.x) * f, dy = e.y - o.y; if (dx > 0 && dx < 270 && Math.abs(dy) < 30 + dx * 0.3) { hurt(e, 2.5, o, f * 160, -120); addEffect(e, 'burn', 2, { src: o }); } }
+          const vx = Math.cos(A), vy = Math.sin(A);
+          for (const e of foes(o)) { const rx = e.x - o.x, ry = e.y - o.y, along = rx * vx + ry * vy, perp = Math.abs(rx * vy - ry * vx); if (along > 0 && along < 270 && perp < 30 + along * 0.3) { hurt(e, 2.5, o, vx * 160, -120); addEffect(e, 'burn', 2, { src: o }); } }
         }
         return this.t > 0;
       },
@@ -246,7 +247,7 @@ defItem('flail', {
 
 // ---------- HAUNTING GHOST ----------
 defItem('ghost', {
-  name: 'Haunting Ghost', rarity: 'E', uses: 1, desc: 'Release a spooky ghost that floats THROUGH walls toward the enemy. BOO! Damage + slow.', ai: { t: 'auto', range: 1200 },
+  name: 'Haunting Ghost', rarity: 'E', uses: 2, cd: 1, desc: 'Release a spooky ghost that floats THROUGH walls toward the enemy. BOO! Damage + slow.', ai: { t: 'auto', range: 1200 },
   use(p) {
     sfx('tele');
     addObj({
@@ -279,7 +280,7 @@ defItem('ghost', {
 
 // ---------- STORM CLOUD ----------
 defItem('raincloud', {
-  name: 'Storm Cloud', rarity: 'E', uses: 1, desc: 'A grumpy cloud follows the enemy for 6s, raining on them (slow + damage), then ends with a THUNDERBOLT.', ai: { t: 'auto', range: 1200 },
+  name: 'Storm Cloud', rarity: 'E', uses: 2, cd: 1, desc: 'A grumpy cloud follows the enemy for 6s, raining on them (slow + damage), then ends with a THUNDERBOLT.', ai: { t: 'auto', range: 1200 },
   use(p) {
     const e = nearestFoe(p, 1500);
     if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }
@@ -345,7 +346,7 @@ defItem('missiles', {
 
 // ---------- MINIGUN ----------
 defItem('minigun', {
-  name: 'Minigun', rarity: 'E', uses: 1, desc: 'Spin up and spray a storm of bullets for 1.6 seconds. BRRRRRT!', ai: { t: 'shoot', range: 700, dy: 60 },
+  name: 'Minigun', rarity: 'E', uses: 2, cd: 1, desc: 'Spin up and spray a storm of bullets for 1.6 seconds. BRRRRRT!', ai: { t: 'shoot', range: 700, dy: 60 },
   use(p) {
     p.channel = 1.6; sfx('buzz');
     addObj({
@@ -355,10 +356,10 @@ defItem('minigun', {
         this.t -= dt; this.tick -= dt; o.channel = Math.max(o.channel, 0.02); o.recoil = 0.05;
         if (this.tick <= 0) {
           this.tick = 0.055; sfx('shoot');
-          const h = o.handPos(), f = o.facing, a = rand(-0.08, 0.08);
-          o.vx -= f * 30;
+          const h = aimOrigin(o), f = o.facing, a = aimAng(o) + rand(-0.08, 0.08);
+          o.vx -= Math.cos(a) * 30;
           proj({
-            x: h.x + f * 16, y: h.y, vx: f * Math.cos(a) * 1500, vy: Math.sin(a) * 1500, r: 4, owner: o, life: 0.8,
+            x: h.x + Math.cos(a) * 16, y: h.y + Math.sin(a) * 16, vx: Math.cos(a) * 1500, vy: Math.sin(a) * 1500, r: 4, owner: o, life: 0.8, noAim: true,
             onHit(e) { hurt(e, 1.8, this.owner, Math.sign(this.vx) * 170, -60); },
             onTile() { this.dead = true; burst(this.x, this.y, 3, { type: 'spark', speed: [60, 200], color: '#ffe08a', glow: true }); },
             draw(ctx) { ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(this.x - this.vx * 0.012, this.y - this.vy * 0.012); ctx.stroke(); },
@@ -402,7 +403,7 @@ defItem('fishingrod', {
 
 // ---------- UFO ABDUCTION ----------
 defItem('ufo', {
-  name: 'UFO Abduction', rarity: 'E', uses: 1, desc: 'Call in a flying saucer that beams the enemy up into the sky... then drops them. Probing not included.', ai: { t: 'auto', range: 1200 },
+  name: 'UFO Abduction', rarity: 'E', uses: 2, cd: 1, desc: 'Call in a flying saucer that beams the enemy up into the sky... then drops them. Probing not included.', ai: { t: 'auto', range: 1200 },
   use(p) {
     const e = nearestFoe(p, 1500);
     if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }
@@ -533,7 +534,7 @@ defItem('potato', {
 
 // ---------- WRECKING BALL ----------
 defItem('wreckingball', {
-  name: 'Wrecking Ball', rarity: 'L', uses: 1, desc: 'A colossal wrecking ball swings down from the sky in front of you, smashing walls and launching enemies.', ai: { t: 'melee', range: 280 },
+  name: 'Wrecking Ball', rarity: 'L', uses: 2, cd: 1, desc: 'A colossal wrecking ball swings down from the sky in front of you, smashing walls and launching enemies.', ai: { t: 'melee', range: 280 },
   use(p) {
     sfx('power'); shake(4);
     const f = p.facing, L = 250;

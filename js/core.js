@@ -304,7 +304,16 @@ class HumanCtrl {
     let slot = -1;
     m.slots.forEach((k, i) => { if (ev[k]) slot = i; });
     if (m.touch) for (let i = 0; i < 5; i++) if (ev['TSlot' + (i + 1)]) slot = i;
+    // aim: mouse on computer (single-player / online keymap), drag/joystick on touch screens
+    let aim = null;
+    if (m.touch && typeof TOUCH !== 'undefined' && TOUCH.on) aim = touchAim();
+    else if (m === KEYMAPS.solo && mouse.aim && typeof G !== 'undefined' && G.cam && p) {
+      const wx = (mouse.x - W / 2) / G.cam.z + G.cam.x, wy = (mouse.y - H / 2) / G.cam.z + G.cam.y;
+      aim = Math.atan2(wy - p.y, wx - p.x);
+    }
+    if (m === KEYMAPS.solo && (ev.KeyF || ev.KeyJ || ev.Enter)) mouse.aim = false;
     return {
+      aim,
       left: any(m.left), right: any(m.right), jump: any(m.jump), down: any(m.down),
       jumpP: anyE(m.jump), downP: anyE(m.down), useP: anyE(m.use), use: any(m.use),
       prev: anyE(m.prev), next: anyE(m.next), drop: anyE(m.drop), slot,

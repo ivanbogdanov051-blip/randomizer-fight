@@ -62,6 +62,7 @@ function onTouch(e) {
       const role = touchRole(p);
       TOUCH.pts.set(ct.identifier, { role, x: p.x, y: p.y, sx: p.x, sy: p.y });
       if (role === 'pause') edges.Escape = true;
+      else if (role === 'TUse') { TOUCH.shot = null; } // USE fires when released (drag first to aim)
       else if (role && role.startsWith('T')) edges[role] = true;
     } else if (e.type === 'touchmove') {
       const t = TOUCH.pts.get(ct.identifier); if (!t) continue;
@@ -72,7 +73,15 @@ function onTouch(e) {
         t.ly = p.y;
       }
       if (t.role === 'stick') { const dx = t.x - t.sx, dy = t.y - t.sy, d = Math.hypot(dx, dy); if (d > 70) { t.sx = t.x - dx / d * 70; t.sy = t.y - dy / d * 70; } }
-    } else TOUCH.pts.delete(ct.identifier);
+    } else {
+      const t = TOUCH.pts.get(ct.identifier);
+      if (t && t.role === 'TUse' && e.type === 'touchend') {
+        const dx = t.x - t.sx, dy = t.y - t.sy;
+        TOUCH.shot = Math.hypot(dx, dy) > 24 ? { a: Math.atan2(dy, dx), t: performance.now() } : null;
+        edges.TUse = true;
+      }
+      TOUCH.pts.delete(ct.identifier);
+    }
   }
   touchRecompute();
 }
@@ -85,6 +94,16 @@ function touchPromptCode() {
   if (c) NET.joinCode = c;
 }
 
+// aim on touch screens: dragging the USE button aims; otherwise pushing the joystick aims
+function touchAim() {
+  if (TOUCH.shot && performance.now() - TOUCH.shot.t < 400) return TOUCH.shot.a;
+  for (const t of TOUCH.pts.values()) if (t.role === 'TUse') { const dx = t.x - t.sx, dy = t.y - t.sy; if (Math.hypot(dx, dy) > 24) return Math.atan2(dy, dx); }
+  for (const t of TOUCH.pts.values()) if (t.role === 'stick') {
+    const dx = t.x - t.sx, dy = t.y - t.sy;
+    if (Math.hypot(dx, dy) > 34) return Math.abs(dy) < 22 ? (dx > 0 ? 0 : Math.PI) : Math.atan2(dy, dx);
+  }
+  return null;
+}
 function drawTouch() {
   if (!TOUCH.on) return;
   if (window.innerHeight > window.innerWidth) {
@@ -116,6 +135,20 @@ function drawTouch() {
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (down ? 0.94 : 1), 0, TAU); ctx.fill(); ctx.stroke();
     ctx.globalAlpha = 0.9; ctx.font = F(b.r > 40 ? 22 : 15); ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
     ctx.fillText(b.label, b.x, b.y + (b.r > 40 ? 8 : 5));
+  }
+  // aim guide while dragging USE
+  for (const t of TOUCH.pts.values()) if (t.role === 'TUse') {
+    const dx = t.x - t.sx, dy = t.y - t.sy;
+    if (Math.hypot(dx, dy) > 24) {
+      const me = G.players[G.localIdx || 0];
+      if (me && !me.dead) {
+        const [px, py] = worldToScreen(me.x, me.y), a = Math.atan2(dy, dx);
+        ctx.globalAlpha = 0.8; ctx.strokeStyle = me.color; ctx.lineWidth = 4; ctx.setLineDash([10, 8]);
+        ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * 30, py + Math.sin(a) * 30); ctx.lineTo(px + Math.cos(a) * 220, py + Math.sin(a) * 220); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = me.color; ctx.beginPath(); ctx.arc(px + Math.cos(a) * 228, py + Math.sin(a) * 228, 7, 0, TAU); ctx.fill();
+      }
+      const q = bpos(TBTN[1]); ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(q.x + clamp(dx, -60, 60), q.y + clamp(dy, -60, 60), 16, 0, TAU); ctx.fill();
+    }
   }
   // show what USE will do
   const me = G.players[G.localIdx || 0];

@@ -29,7 +29,7 @@ function toLogical(e) {
   const dpr = canvas.width / r.width;
   return { x: ((e.clientX - r.left) * dpr - VX) / VS, y: ((e.clientY - r.top) * dpr - VY) / VS };
 }
-canvas.addEventListener('mousemove', e => { const p = toLogical(e); mouse.x = p.x; mouse.y = p.y; mouse.moved = true; });
+canvas.addEventListener('mousemove', e => { const p = toLogical(e); if (Math.abs(p.x - mouse.x) + Math.abs(p.y - mouse.y) > 2 && G.state === 'play' && !(typeof TOUCH !== 'undefined' && TOUCH.on)) mouse.aim = true; mouse.x = p.x; mouse.y = p.y; mouse.moved = true; });
 canvas.addEventListener('mousedown', e => { AudioSys.init(); const p = toLogical(e); mouse.x = p.x; mouse.y = p.y; if (e.button === 0) { edges.Mouse0 = true; keys.Mouse0 = true; } });
 window.addEventListener('mouseup', e => { if (e.button === 0) keys.Mouse0 = false; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.deltaY < 0) edges.WheelUp = true; else edges.WheelDown = true; mouse.wheel += e.deltaY; }, { passive: false });
@@ -48,15 +48,18 @@ function spawnLucky() {
     const u = tileAt(tx, ty + 1); if (!(isSolidT(u) || u === T.PLANK)) continue;
     if (G.players.some(p => !p.dead && dist(p.x, p.y, s.x, s.y) < 130)) continue;
     if (G.lucky.some(b => dist(b.x, b.y, s.x, s.y) < 140)) continue;
-    const dia = !G.lucky.some(b => b.dia) && Math.random() < 0.13;
-    G.lucky.push({ x: s.x, y: s.y + 1, vy: 0, born: 0, bob: rand(TAU), opened: false, fullT: 0, dia });
-    luckySpawnFx(s.x, s.y, dia);
-    netEvent({ t: 'lspawn', x: s.x, y: s.y, d: dia ? 1 : 0 });
-    if (dia && !G.demo) { G.feed.unshift({ text: 'A DIAMOND lucky block appeared!', color: '#6af0ff', t: 3.5 }); if (G.feed.length > 4) G.feed.pop(); }
+    const roll = Math.random();
+    const rb = !G.lucky.some(b => b.rb) && roll < 0.15;
+    const dia = !rb && !G.lucky.some(b => b.dia) && roll < 0.26;
+    G.lucky.push({ x: s.x, y: s.y + 1, vy: 0, born: 0, bob: rand(TAU), opened: false, fullT: 0, dia, rb });
+    luckySpawnFx(s.x, s.y, dia, rb);
+    netEvent({ t: 'lspawn', x: s.x, y: s.y, d: dia ? 1 : 0, r: rb ? 1 : 0 });
+    if ((dia || rb) && !G.demo) { G.feed.unshift({ text: rb ? 'A RAINBOW lucky block appeared!' : 'A DIAMOND lucky block appeared!', color: rb ? rbCol(G.time) : '#6af0ff', t: 3.5 }); if (G.feed.length > 4) G.feed.pop(); }
     return;
   }
 }
-function luckySpawnFx(x, y, dia) {
+function luckySpawnFx(x, y, dia, rb) {
+  if (rb) { sfx('power'); sfx('lucky'); rbBurst(x, y, 30, [80, 360]); for (let i = 0; i < 3; i++) P({ type: 'ring', x, y, size: 10 + i * 14, grow: 140, lw: 5, life: 0.5 + i * 0.1, color: RB[i * 2], glow: true }); for (let i = 0; i < 14; i++) P({ type: 'dot', x: x + rand(-10, 10), y: y - rand(0, 320), vx: 0, vy: 320, life: 0.4, size: 3, color: pick(RB), glow: true }); return; }
   const c = dia ? '#6af0ff' : '#ffe27a';
   P({ type: 'flash', x, y, size: dia ? 150 : 90, life: 0.4, color: dia ? '#6af0ff' : '#ffd24a', glow: true });
   burst(x, y, dia ? 26 : 14, { type: 'star', speed: [60, dia ? 320 : 200], color: [c, '#ffffff'], glow: true });
@@ -75,7 +78,7 @@ function updateLucky(dt) {
     const gy = groundBelow(b.x, b.y + 14, 4000);
     if (gy === null || b.y + 15 < gy - 0.5) { b.vy += GRAV * dt; b.y += b.vy * dt; if (gy !== null && b.y + 15 > gy) { b.y = gy - 15; b.vy = 0; } }
     if (b.y > WORLD_H + 100) { G.lucky.splice(i, 1); continue; }
-    if (Math.random() < dt * (b.dia ? 9 : 3)) P({ type: 'star', x: b.x + rand(-20, 20), y: b.y + rand(-20, 20), vx: 0, vy: -20, life: 0.6, size: rand(2, 4), color: b.dia ? pick(['#bff8ff', '#6af0ff', '#ffffff', '#e0b0ff']) : '#fff3b0', glow: true });
+    if (Math.random() < dt * (b.rb ? 14 : b.dia ? 9 : 3)) P({ type: 'star', x: b.x + rand(-22, 22), y: b.y + rand(-22, 22), vx: 0, vy: -20, life: 0.6, size: rand(2, 4), color: b.rb ? pick(RB) : b.dia ? pick(['#bff8ff', '#6af0ff', '#ffffff', '#e0b0ff']) : '#fff3b0', glow: true });
     if (b.born < 0.6) continue;
     for (const p of G.players) {
       if (p.dead) continue;
@@ -87,17 +90,25 @@ function updateLucky(dt) {
   }
 }
 function openLucky(b, p) {
-  const def = b.dia ? randomDiamondItem() : randomItem();
+  const def = b.rb ? pick(ITEM_LIST.filter(d => d.rarity === 'M')) : b.dia ? randomDiamondItem() : randomItem();
   p.give(def, true, b.dia); p.stats.lucky++;
-  toast(p, def.id, (b.dia ? 'DIAMOND ' : '') + def.name, b.dia ? '#6af0ff' : RARITY[def.rarity].color);
-  luckyFx(b.x, b.y, def, b.dia);
-  netEvent({ t: 'lucky', i: p.i, id: def.id, x: Math.round(b.x), y: Math.round(b.y), d: b.dia ? 1 : 0 });
-  if (b.dia) { G.feed.unshift({ text: p.name + ' cracked a DIAMOND block: ' + def.name + '!', color: '#6af0ff', t: 4 }); if (G.feed.length > 4) G.feed.pop(); }
+  toast(p, def.id, (b.rb ? 'MYTHIC ' : b.dia ? 'DIAMOND ' : '') + def.name, b.rb ? '#ff6af0' : b.dia ? '#6af0ff' : RARITY[def.rarity].color);
+  luckyFx(b.x, b.y, def, b.dia, b.rb);
+  netEvent({ t: 'lucky', i: p.i, id: def.id, x: Math.round(b.x), y: Math.round(b.y), d: b.dia ? 1 : 0, r: b.rb ? 1 : 0 });
+  if (b.rb) { G.feed.unshift({ text: p.name + ' got the MYTHIC ' + def.name + '!', color: '#ff6af0', t: 4.5 }); if (G.feed.length > 4) G.feed.pop(); }
+  else if (b.dia) { G.feed.unshift({ text: p.name + ' cracked a DIAMOND block: ' + def.name + '!', color: '#6af0ff', t: 4 }); if (G.feed.length > 4) G.feed.pop(); }
   else if (def.rarity === 'L') { G.feed.unshift({ text: `${p.name} found a LEGENDARY ${def.name}!`, color: '#ffc23a', t: 4 }); if (G.feed.length > 4) G.feed.pop(); }
 }
-function luckyFx(x, y, def, dia) {
+function luckyFx(x, y, def, dia, rb) {
   const b = { x, y };
   sfx('lucky');
+  if (rb) {
+    sfx('power'); sfx('nuke'); shake(16); G.flash = 0.45; G.flashColor = '#ffe8ff'; G.hitstop = 0.08;
+    for (let i = 0; i < 6; i++) P({ type: 'ring', x, y, size: 10 + i * 12, grow: 220, lw: 7, life: 0.6 + i * 0.08, color: RB[i], glow: true, important: true });
+    rbBurst(x, y, 60, [150, 700]);
+    burst(x, y, 24, { type: 'square', speed: [150, 450], life: [0.6, 1.2], size: [6, 11], color: RB, grav: 1000, bvy: -200 });
+    floatText(x, y - 60, 'MYTHIC!', '#ff6af0', 40);
+  }
   if (dia) {
     sfx('shield'); shake(8); G.flash = 0.3; G.flashColor = '#bff8ff';
     burst(x, y, 14, { type: 'square', speed: [150, 420], life: [0.6, 1.1], size: [6, 11], color: ['#bff8ff', '#6af0ff', '#2ab8e8', '#ffffff'], grav: 1200, bvy: -200 });
@@ -147,7 +158,28 @@ function drawDiamondBlock(ctx, b) {
   if (tw > 0.6) { ctx.globalAlpha = (tw - 0.6) * 2.5; drawIcon(ctx, 'sparkle', h - 3, -h + 3, 14); ctx.globalAlpha = 1; }
   ctx.restore();
 }
+function drawRainbowBlock(ctx, b) {
+  const s = Math.max(0.01, easeOutBack(b.born)) * 34;
+  const x = b.x, y = b.y + Math.sin(b.bob) * 4 - 4, t = G.time;
+  glow(ctx, x, y, s * 2.8, rbCol(t * 0.4), 0.55);
+  glow(ctx, x, y, s * 1.8, rbCol(t * 0.4 + 0.5), 0.4);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(b.bob * 0.7) * 0.08);
+  const h = s / 2;
+  const gr = ctx.createLinearGradient(-h, -h, h, h);
+  for (let i = 0; i < RB.length; i++) gr.addColorStop(i / (RB.length - 1), RB[(i + Math.floor(t * 6)) % RB.length]);
+  ctx.fillStyle = gr; roundRect(ctx, -h, -h, s, s, 6); ctx.fill();
+  ctx.save(); roundRect(ctx, -h, -h, s, s, 6); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(-h, -h); ctx.lineTo(h, -h); ctx.lineTo(-h, 0); ctx.fill();
+  const sw = ((t * 1.3 + b.bob * 0.1) % 2.2) * 2 - 1.2;
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.moveTo(sw * s - 6, -h); ctx.lineTo(sw * s + 6, -h); ctx.lineTo(sw * s - 10, h); ctx.lineTo(sw * s - 22, h); ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; roundRect(ctx, -h, -h, s, s, 6); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(40,10,60,0.6)'; roundRect(ctx, -h - 1.5, -h - 1.5, s + 3, s + 3, 7); ctx.stroke();
+  ctx.rotate(t * 1.5); starPath(ctx, 0, 0, s * 0.34, s * 0.15, 5); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(60,20,90,0.7)'; ctx.stroke();
+  ctx.restore();
+}
 function drawLucky(ctx, b) {
+  if (b.rb) return drawRainbowBlock(ctx, b);
   if (b.dia) return drawDiamondBlock(ctx, b);
   const s = Math.max(0.01, easeOutBack(b.born)) * 30;
   const x = b.x, y = b.y + Math.sin(b.bob) * 3 - 3;
@@ -203,6 +235,11 @@ function startMatch(mode, mapIdx) {
       new Player(1, { name: 'PLAYER 2', color: PCOL[1], ctrl: new HumanCtrl('p2'), lives }),
     ];
   }
+  // custom looks: you are player 1 (or player 2 when you joined an online game)
+  const me = G.players[G.localIdx], other = G.players[1 - G.localIdx];
+  applyLook(me, PROFILE);
+  if (mode === 'host' || mode === 'client') { if (NET.remoteProf) applyLook(other, NET.remoteProf); }
+  else if (other) { other.color = rivalColor(me.color); if (mode === 'pvp') { other.name = 'PLAYER 2'; if (me.name === 'PLAYER') me.name = 'PLAYER 1'; } }
   if (mode !== 'client') for (const p of G.players) p.give(randomItem(), true);
   G.cam.x = WORLD_W / 2; G.cam.y = WORLD_H / 2; G.cam.z = 0.7;
   G.countdown = 3.3; G.lastCount = 4;
@@ -389,6 +426,9 @@ function drawCard(p, x0, y0) {
       const rc = RARITY[s.def.rarity].color;
       ctx.fillStyle = rgba(rc, 0.18); roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.fill();
       ctx.fillStyle = rc; ctx.fillRect(-sz / 2 + 8, sz / 2 - 4, sz - 16, 2.5);
+      if (s.def.rarity === 'M') {
+        ctx.strokeStyle = rbCol(G.time * 0.7 + i * 0.13); ctx.lineWidth = 3; roundRect(ctx, -sz / 2 + 1.5, -sz / 2 + 1.5, sz - 3, sz - 3, 9); ctx.stroke();
+      }
       if (s.diamond) {
         ctx.fillStyle = 'rgba(106,240,255,0.16)'; roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.fill();
         ctx.strokeStyle = 'rgba(106,240,255,' + (0.6 + Math.sin(G.time * 4 + i) * 0.3) + ')'; ctx.lineWidth = 2; roundRect(ctx, -sz / 2 + 1.5, -sz / 2 + 1.5, sz - 3, sz - 3, 9); ctx.stroke();
@@ -449,6 +489,19 @@ function drawCard(p, x0, y0) {
     ex += w + 5;
     if (ex > x0 + 372 - w) break;
   }
+}
+function drawCrosshair() {
+  const aiming = G.state === 'play' && mouse.aim && G.mode !== 'pvp';
+  if (canvas.style) canvas.style.cursor = aiming ? 'none' : 'default';
+  if (!aiming) return;
+  const me = G.players[G.localIdx || 0];
+  const col = me ? me.color : '#ffffff';
+  ctx.save(); ctx.translate(mouse.x, mouse.y);
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.stroke();
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(a * 6, b * 6); ctx.lineTo(a * 17, b * 17); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke(); }
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, TAU); ctx.fill();
+  ctx.restore();
 }
 function hudX(i) { return i ? VR - 14 - 372 : VL + 14; }
 function drawHUD() {
@@ -612,8 +665,9 @@ function screenMenu(ev) {
   r = button(bx, y, bw, bh, 'LIVES:  ' + settings.lives, { option: true, color: '#ff7ab8' }); y += gap;
   if (r.left) settings.lives = Math.max(1, settings.lives - 1);
   if (r.right) settings.lives = Math.min(9, settings.lives + 1);
-  if (button(bx, y, bw, bh, 'ITEM BOOK', { color: '#c86bff', icon: 'book' }).click) { G.state = 'book'; UI.sel = 0; UI.scroll = 0; } y += gap;
-  if (button(bx, y, bw, bh, 'CONTROLS', { color: '#7aff6a', icon: 'gamepad' }).click) { G.state = 'controls'; UI.sel = 0; } y += gap;
+  if (button(bx, y, bw, bh, 'CUSTOMIZE', { color: '#ff7ab8', icon: 'sparkle' }).click) { G.state = 'custom'; UI.sel = 1; } y += gap;
+  if (button(bx, y, bw / 2 - 5, bh, 'ITEM BOOK', { color: '#c86bff', icon: 'book', size: 20 }).click) { G.state = 'book'; UI.sel = 0; UI.scroll = 0; }
+  if (button(bx + bw / 2 + 5, y, bw / 2 - 5, bh, 'CONTROLS', { color: '#7aff6a', icon: 'gamepad', size: 20 }).click) { G.state = 'controls'; UI.sel = 0; } y += gap;
   const inst = typeof canInstall === 'function' && canInstall();
   const sw = inst ? bw / 2 - 5 : bw;
   if (button(bx, y, sw, bh, AudioSys.muted ? 'SOUND: OFF' : 'SOUND: ON', { color: '#cccccc', size: 20, icon: AudioSys.muted ? 'soundOff' : 'soundOn' }).click) { AudioSys.muted = !AudioSys.muted; AudioSys.init(); }
@@ -636,12 +690,12 @@ function screenBook(ev) {
   bigText('ITEM BOOK', W / 2, 46, 52, '#ffd24a');
   // rarity legend
   ctx.font = F(16); ctx.textAlign = 'center';
-  let lx = W / 2 - 300;
-  for (const k of ['C', 'R', 'E', 'L']) {
+  let lx = W / 2 - 400;
+  for (const k of ['C', 'R', 'E', 'L', 'M']) {
     const n = ITEM_LIST.filter(d => d.rarity === k).length;
     ctx.fillStyle = RARITY[k].color; ctx.fillText(`${RARITY[k].name} (${n})`, lx, 92); lx += 200;
   }
-  ctx.font = F(14); ctx.fillStyle = '#6af0ff'; ctx.fillText('DIAMOND lucky blocks (rare, cyan): no commons, more epics & legendaries, and DOUBLE uses (unlimited items fire 35% faster)', W / 2, 110);
+  ctx.font = F(14); ctx.fillStyle = '#6af0ff'; ctx.fillText('RAINBOW blocks always give a MYTHIC item  •  DIAMOND blocks: no commons, more epics & legendaries, DOUBLE uses', W / 2, 110);
   const cols = 4, cw = 292, chh = 92, gx = 12, gy = 12;
   const x0 = (W - (cols * cw + (cols - 1) * gx)) / 2, top = 124, bottom = H - 70;
   const rows = Math.ceil(ITEM_LIST.length / cols);
@@ -874,11 +928,12 @@ function frame(now) {
     if (G.state === 'play' && G.overT <= 0) { G.state = 'pause'; UI.sel = 0; }
     else if (G.state === 'pause') G.state = 'play';
     else if (G.state === 'book' || G.state === 'controls') { G.state = 'menu'; UI.sel = 0; }
+    else if (G.state === 'custom') { saveProfile(); G.state = 'menu'; UI.sel = 0; }
     else if (G.state === 'online') { netClose(); NET.status = ''; G.state = 'menu'; UI.sel = 2; }
     else if (G.state === 'over' && !G.net) { G.state = 'menu'; startDemo(); }
   }
 
-  const sim = G.state === 'play' || G.state === 'menu' || G.state === 'book' || G.state === 'controls' || G.state === 'over' || G.state === 'online' || (G.state === 'pause' && G.net);
+  const sim = G.state === 'play' || G.state === 'menu' || G.state === 'custom' || G.state === 'book' || G.state === 'controls' || G.state === 'over' || G.state === 'online' || (G.state === 'pause' && G.net);
   if (sim) {
     acc += dt * G.slowmo;
     let n = 0;
@@ -901,8 +956,10 @@ function frame(now) {
     case 'book': screenBook(menuEv); break;
     case 'controls': screenControls(menuEv); break;
     case 'online': screenOnline(menuEv); break;
+    case 'custom': screenCustom(menuEv); break;
   }
   if (typeof drawTouch === 'function') drawTouch();
+  drawCrosshair();
   ctx.restore();
   requestAnimationFrame(frame);
 }

@@ -13,32 +13,25 @@ function rollerStep(o, dt, bounce = true) {
   else { o.y = ny; o.grounded = false; }
 }
 function hitscan(p, range) {
-  const h = p.handPos(), f = p.facing;
-  let ex = h.x, hit = null;
-  for (let d = 0; d < range; d += 6) {
-    const x = h.x + f * d;
-    if (solidPx(x, h.y)) break;
-    ex = x;
-    for (const e of foes(p)) if (Math.abs(e.x - x) < e.r && Math.abs(e.y - h.y) < e.r + 4) { hit = e; break; }
-    if (hit) break;
-  }
-  return { h, ex, hit };
+  const h = aimOrigin(p), v = aimVec(p);
+  const r = rayHit(p, h.x, h.y, v.x, v.y, range, 6, 4);
+  return { h, ex: r.ex, ey: r.ey, hit: r.hit, v };
 }
 
 // ---------- PORTAL GUN ----------
 defItem('portal', {
   name: 'Portal Gun', rarity: 'E', uses: 2, cd: 0.3, desc: 'Shoot two linked portals (blue, then orange). Anyone who walks into one pops out of the other!', ai: { t: 'none' },
   use(p) {
-    const h = p.handPos(), f = p.facing;
-    let ex = h.x;
-    for (let d = 0; d < 900; d += 6) { const x = h.x + f * d; if (solidPx(x, h.y)) break; ex = x; }
-    ex -= f * 16;
+    const h = aimOrigin(p), f = p.facing, v = aimVec(p);
+    let ex = h.x, ey = h.y;
+    for (let d = 0; d < 900; d += 6) { const x = h.x + v.x * d, y = h.y + v.y * d; if (solidPx(x, y)) break; ex = x; ey = y; }
+    ex -= v.x * 16; ey -= v.y * 30;
     const mine = G.objs.filter(o => o.isPortal && o.owner === p && !o.dead);
     if (mine.length >= 2) mine[0].dead = true;
     p.portalN = (p.portalN || 0) + 1;
     const col = p.portalN % 2 ? '#3a9aff' : '#ff8a1a';
-    const y = h.y;
-    addObj({ t: 0.18, update(dt) { this.t -= dt; return this.t > 0; }, draw(ctx) { beam(ctx, h.x, y, ex, y, col, 5 * this.t / 0.18 + 1); } });
+    const y = ey;
+    addObj({ t: 0.18, update(dt) { this.t -= dt; return this.t > 0; }, draw(ctx) { beam(ctx, h.x, h.y, ex, y, col, 5 * this.t / 0.18 + 1); } });
     addObj({
       isPortal: true, owner: p, x: ex, y, col, t: 18, born: 0, layer: 0,
       update(dt) {
@@ -74,7 +67,7 @@ defItem('portal', {
 
 // ---------- MINION SQUAD ----------
 defItem('minions', {
-  name: 'Minion Squad', rarity: 'E', uses: 1, desc: 'Release 3 angry mini-yous that chase the enemy, jump over gaps and explode on contact.', ai: { t: 'auto', range: 900 },
+  name: 'Minion Squad', rarity: 'E', uses: 2, cd: 1, desc: 'Release 3 angry mini-yous that chase the enemy, jump over gaps and explode on contact.', ai: { t: 'auto', range: 900 },
   use(p) {
     sfx('pop');
     for (let i = 0; i < 3; i++) {
@@ -235,7 +228,7 @@ defItem('stickybomb', {
 
 // ---------- FROST NOVA ----------
 defItem('frostnova', {
-  name: 'Frost Nova', rarity: 'E', uses: 1, desc: 'Blast a ring of ice around you that freezes every nearby enemy solid.', ai: { t: 'auto', range: 230 },
+  name: 'Frost Nova', rarity: 'E', uses: 2, cd: 1, desc: 'Blast a ring of ice around you that freezes every nearby enemy solid.', ai: { t: 'auto', range: 230 },
   use(p) {
     sfx('freeze'); shake(8); G.flash = 0.18; G.flashColor = '#c8f0ff';
     for (let i = 0; i < 3; i++) P({ type: 'ring', x: p.x, y: p.y, size: 10 + i * 10, grow: 240, lw: 10 - i * 2, life: 0.45 + i * 0.1, color: '#bff0ff', glow: true, important: true });
@@ -299,16 +292,16 @@ defItem('blower', {
       update(dt) {
         const o = this.owner; if (o.dead) return false;
         this.t -= dt; o.channel = Math.max(o.channel, 0.02);
-        const f = o.facing, h = o.handPos();
+        const h = aimOrigin(o), v = aimVec(o);
         for (const e of foes(o)) {
-          const dx = (e.x - o.x) * f, dy = e.y - o.y;
-          if (dx > 0 && dx < 430 && Math.abs(dy) < 70 + dx * 0.35) {
-            const k = 1 - dx / 430;
-            e.vx += f * 3300 * k * dt; e.vy -= 1000 * k * dt; e.knockT = Math.max(e.knockT, 0.15); e.onGround = false;
+          const rx = e.x - o.x, ry = e.y - o.y, along = rx * v.x + ry * v.y, perp = Math.abs(rx * v.y - ry * v.x);
+          if (along > 0 && along < 430 && perp < 70 + along * 0.35) {
+            const k = 1 - along / 430;
+            e.vx += v.x * 3300 * k * dt; e.vy += (v.y * 3300 - 1000) * k * dt; e.knockT = Math.max(e.knockT, 0.15); e.onGround = false;
           }
         }
-        for (let i = 0; i < 2; i++) P({ type: 'spark', x: h.x, y: h.y + rand(-8, 8), vx: f * rand(700, 1000), vy: rand(-150, 150), life: 0.35, size: 2, color: '#e8f4ff', alpha: 0.6 });
-        if (Math.random() < 0.3) P({ type: 'icon', icon: 'feather', x: h.x, y: h.y, vx: f * rand(500, 800), vy: rand(-200, 100), life: 0.6, size: 6, vr: 8, shrink: false });
+        for (let i = 0; i < 2; i++) { const sp = rand(700, 1000), j = rand(-0.15, 0.15); P({ type: 'spark', x: h.x, y: h.y, vx: (v.x - v.y * j) * sp, vy: (v.y + v.x * j) * sp, life: 0.35, size: 2, color: '#e8f4ff', alpha: 0.6 }); }
+        if (Math.random() < 0.3) P({ type: 'icon', icon: 'feather', x: h.x, y: h.y, vx: v.x * rand(500, 800), vy: v.y * 600 + rand(-200, 100), life: 0.6, size: 6, vr: 8, shrink: false });
         if (Math.random() < 0.15) sfx('jet');
         return this.t > 0;
       },
@@ -320,10 +313,23 @@ defItem('blower', {
 
 // ---------- SWITCHEROO ----------
 defItem('swap', {
-  name: 'Switcheroo Ray', rarity: 'R', uses: 2, cd: 0.8, desc: 'Instantly swap places with your enemy. Perfect when they\'re safe and you\'re falling!', ai: { t: 'auto', range: 900 },
+  name: 'Switcheroo Ray', rarity: 'R', uses: 2, cd: 0.8, desc: 'Fire a swap bolt. If it hits, you and the enemy trade places! You have to aim it.', ai: { t: 'shoot', range: 800, dy: 50 },
   use(p) {
-    const e = nearestFoe(p, 1200);
-    if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }
+    sfx('laser');
+    const f = p.facing, h = p.handPos();
+    proj({
+      x: h.x, y: h.y, vx: f * 820, vy: 0, r: 9, owner: p, life: 1.3,
+      onHit(e) { swapPlaces(this.owner, e); },
+      onTile() { this.dead = true; burst(this.x, this.y, 10, { type: 'star', speed: [60, 200], color: '#c86bff', glow: true }); },
+      trail() { P({ type: 'star', x: this.x, y: this.y, vx: 0, vy: 0, life: 0.3, size: 3, color: pick(['#4ad8ff', '#c86bff']), glow: true }); },
+      draw(ctx) { glow(ctx, this.x, this.y, 26, '#c86bff', 0.9); drawIcon(ctx, 'swap', this.x, this.y, 20, this.age * 10); },
+    });
+    return true;
+  },
+});
+function swapPlaces(p, e) {
+  {
+    if (p.dead || e.dead) return;
     const ax = p.x, ay = p.y, bx = e.x, by = e.y;
     burst(ax, ay, 18, { type: 'star', speed: [60, 240], color: ['#4ad8ff', '#ffffff'], glow: true });
     burst(bx, by, 18, { type: 'star', speed: [60, 240], color: ['#c86bff', '#ffffff'], glow: true });
@@ -332,9 +338,8 @@ defItem('swap', {
     safePlace(p); safePlace(e);
     addObj({ t: 0.3, update(dt) { this.t -= dt; return this.t > 0; }, draw(ctx) { beam(ctx, ax, ay, bx, by, '#c86bff', 6 * this.t / 0.3); } });
     sfx('tele');
-    return true;
-  },
-});
+  }
+}
 
 // ---------- HEALING TOTEM ----------
 defItem('totem', {
@@ -471,18 +476,19 @@ defItem('saber', {
 
 // ---------- GOLDEN GUN ----------
 defItem('goldengun', {
-  name: 'Golden Gun', rarity: 'L', uses: 1, desc: 'One bullet. One shot. 45 damage and colossal knockback. Don\'t miss.', ai: { t: 'shoot', range: 1400, dy: 26 },
+  name: 'Golden Gun', rarity: 'L', uses: 2, cd: 1, desc: 'Two golden bullets. 45 damage and colossal knockback each. Don\'t miss.', ai: { t: 'shoot', range: 1400, dy: 26 },
   use(p) {
-    const { h, ex, hit } = hitscan(p, 1500);
-    const y = h.y;
+    const { h, ex, ey, hit } = hitscan(p, 1500);
+    const y = ey;
     sfx('shoot'); sfx('bighit'); shake(14); G.flash = 0.25; G.flashColor = '#ffe9a0';
     if (hit) {
-      if (hasEff(hit, 'mirror')) hurt(p, 45, hit, -p.facing * 1500, -420);
-      else hurt(hit, 45, p, p.facing * 1500, -420);
+      const v = aimVec(p);
+      if (hasEff(hit, 'mirror')) hurt(p, 45, hit, -v.x * 1500, -420);
+      else hurt(hit, 45, p, v.x * 1500, -420 + v.y * 600);
       G.hitstop = 0.18; floatText(hit.x, hit.y - 60, 'BULLSEYE!', '#ffd24a', 34);
       burst(ex, y, 30, { type: 'star', speed: [100, 400], color: ['#ffd24a', '#ffffff'], glow: true });
     }
-    addObj({ t: 0.4, update(dt) { this.t -= dt; return this.t > 0; }, draw(ctx) { beam(ctx, h.x, y, ex, y, '#ffc23a', 12 * this.t / 0.4 + 1); } });
+    addObj({ t: 0.4, update(dt) { this.t -= dt; return this.t > 0; }, draw(ctx) { beam(ctx, h.x, h.y, ex, y, '#ffc23a', 12 * this.t / 0.4 + 1); } });
     muzzle(p, '#ffd24a', 60);
     return true;
   },

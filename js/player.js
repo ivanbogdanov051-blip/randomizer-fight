@@ -30,12 +30,14 @@ const EFFECTS = {
   invuln: { icon: 'sparkle', name: 'Spawn Shield', color: '#fff27a' },
   dance: { icon: 'disco', name: 'Dancing', bad: true, color: '#ff9ad0' },
   chicken: { icon: 'chicken', name: 'Chicken', bad: true, color: '#ffffff' },
+  phoenix: { icon: 'phoenix', name: 'Phoenix', color: '#ff8a2a' },
+  divine: { icon: 'halo', name: 'Divine', color: '#fff27a' },
 };
 function hasEff(p, n) { return !!(p && p.effects && p.effects[n]); }
 function addEffect(p, name, dur, data = {}) {
   if (!p || p.dead || G.net === 'client') return false;
   const def = EFFECTS[name];
-  if (def.bad && (p.invuln > 0 || hasEff(p, 'shield'))) {
+  if (def.bad && (p.invuln > 0 || hasEff(p, 'shield') || hasEff(p, 'divine'))) {
     if (hasEff(p, 'shield')) { shieldPing(p); }
     return false;
   }
@@ -72,7 +74,7 @@ function hitFx(t, amt, o = {}) {
 }
 function hurt(t, amt, src, kx = 0, ky = 0, o = {}) {
   if (!t || t.dead || G.net === 'client') return false;
-  if (t.invuln > 0) return false;
+  if (t.invuln > 0 || hasEff(t, 'divine')) return false;
   if (hasEff(t, 'shield') && !o.dot) { shieldPing(t); t.vx += kx * 0.12; t.vy += ky * 0.12; return false; }
   if (src && src !== t && src.effects) {
     if (hasEff(src, 'rage')) amt *= 1.7;
@@ -138,7 +140,7 @@ function koFx(p, fell) {
 // ---------- player ----------
 class Player {
   constructor(i, o) {
-    this.i = i; this.name = o.name; this.color = o.color; this.ctrl = o.ctrl; this.isBot = !!o.bot;
+    this.i = i; this.name = o.name; this.color = o.color; this.ctrl = o.ctrl; this.isBot = !!o.bot; this.hat = o.hat || ''; this.pat = o.pat || '';
     this.lives = o.lives; this.maxLives = o.lives;
     this.slots = [null, null, null, null, null]; this.sel = 0;
     this.stats = { dmg: 0, taken: 0, kos: 0, deaths: 0, lucky: 0, used: 0 };
@@ -178,6 +180,7 @@ class Player {
     this.blinkT -= dt; if (this.blinkT <= 0) { this.blink = 0.12; this.blinkT = rand(2, 5); } this.blink -= dt;
     const foe = this.enemy();
     let lx = this.facing, ly = 0;
+    if (aimOn(this)) { lx = Math.cos(this.aimA); ly = Math.sin(this.aimA); }
     if (foe && !hasEff(foe, 'invis')) { const dx = foe.x - this.x, dy = foe.y - this.y, d = Math.hypot(dx, dy) || 1; if (Math.sign(dx) === this.facing || d < 200) { lx = dx / d; ly = dy / d; } }
     this.lookX = lerp(this.lookX, lx, 0.15); this.lookY = lerp(this.lookY, ly, 0.15);
     if (this.swing) { this.swing.t += dt; if (this.swing.t >= this.swing.dur) this.swing = null; }
@@ -225,8 +228,10 @@ class Player {
     if (inst.cd > 0) return;
     const def = inst.def;
     if (!def.use) { if (def.hint) floatText(this.x, this.y - this.r - 30, def.hint, '#ffffff', 14); return; }
-    const pre = { t: 'use', i: this.i, id: def.id, x: Math.round(this.x), y: Math.round(this.y), f: this.facing, vx: Math.round(this.vx), vy: Math.round(this.vy), en: inst.data.energy };
-    const ok = def.use(this, inst);
+    if (aimOn(this)) { const c = Math.cos(this.aimA); if (Math.abs(c) > 0.02) this.facing = c > 0 ? 1 : -1; AIM = { p: this, a: this.aimA }; }
+    const pre = { t: 'use', i: this.i, id: def.id, x: Math.round(this.x), y: Math.round(this.y), f: this.facing, vx: Math.round(this.vx), vy: Math.round(this.vy), en: inst.data.energy, a: aimOn(this) ? Math.round(this.aimA * 100) / 100 : null };
+    let ok;
+    try { ok = def.use(this, inst); } finally { AIM = null; }
     if (ok) {
       netEvent(pre);
       this.stats.used++;
@@ -255,6 +260,7 @@ class Player {
       return;
     }
     const inp = this.inp;
+    this.aimA = inp && inp.aim !== undefined && inp.aim !== null && !this.isBot ? inp.aim : null;
     // timers
     this.punchCd -= dt; this.hitFlash -= dt; this.invuln -= dt; this.dropT -= dt; this.knockT -= dt; this.lastHitT -= dt; this.selT -= dt; this.portalCd -= dt; this.recoil = Math.max(0, this.recoil - dt);
     this.histT -= dt; if (this.histT <= 0) { this.histT = 0.1; this.hist.push({ x: this.x, y: this.y, hp: this.hp }); if (this.hist.length > 30) this.hist.shift(); }
@@ -359,6 +365,8 @@ class Player {
     else this.vx = approach(this.vx, 0, 280 * dt);
     if (Math.abs(this.vx) > maxS && this.knockT <= 0) this.vx = approach(this.vx, Math.sign(this.vx) * maxS, (this.onGround ? 2600 : 700) * dt);
 
+    // aiming turns you toward the aim
+    if (aimOn(this) && !locked && !this.dash) { const c = Math.cos(this.aimA); if (Math.abs(c) > 0.05) this.facing = c > 0 ? 1 : -1; }
     // ---- jumping ----
     if (this.onGround) { this.coyote = 0.1; this.jumpsUsed = 0; } else this.coyote -= dt;
     if (inp.jumpP) this.jumpBuf = 0.13; else this.jumpBuf -= dt;
@@ -397,7 +405,8 @@ class Player {
     // ---- gravity ----
     let g = GRAV;
     if (e.lowgrav) g *= 0.42;
-    if (e.gravflip) g *= -0.75;
+    if (e.gravflip) { g *= -0.75; if (this.vy < -430) this.vy = -430; }
+    if (e.phoenix) { g *= 0.3; if (inp.jump && !locked) { this.vy = approach(this.vy, -480, 3800 * dt); this.jumping = false; } }
     if (inp.down && !this.onGround && !e.lowgrav && !e.gravflip) g *= 1.5;
     if (e.bubble) { this.vy = approach(this.vy, -100, 1500 * dt); this.vx *= 0.94; }
     else if (e.timestop) { this.vx = 0; this.vy = 0; }
@@ -436,6 +445,12 @@ class Player {
           burst(o.x, o.y - o.r, 10, { type: 'star', speed: [80, 240], color: '#ffe080', glow: true });
         }
       }
+    }
+    // phoenix: burning aura
+    if (e.phoenix) {
+      P({ x: this.x + rand(-this.r, this.r), y: this.y + rand(-this.r, this.r), vx: rand(-40, 40), vy: rand(-160, -60), life: rand(0.3, 0.6), size: rand(4, 8), color: pick(['#fff07a', '#ffb02a', '#ff6a1a']), glow: true });
+      this.phxT = (this.phxT || 0) - dt;
+      if (this.phxT <= 0) { this.phxT = 0.3; for (const o of G.players) if (o !== this && !o.dead && dist(o.x, o.y, this.x, this.y) < o.r + this.r + 30) { hurt(o, 5, this, Math.sign(o.x - this.x || 1) * 420, -300); addEffect(o, 'burn', 2, { src: this }); } }
     }
     this.wasGround = this.onGround;
 
@@ -588,6 +603,8 @@ class Player {
     if (e.giant) glow(ctx, x, y, r * 2.2, '#ff8a5a', 0.25);
     if (this.dash && this.dash.kind === 'charger') glow(ctx, x, y, r * 3, '#3ad8ff', 0.8);
     if (e.timestop) glow(ctx, x, y, r * 2.5, '#9a7aff', 0.4);
+    if (e.phoenix) { glow(ctx, x, y, r * 3.4, '#ff6a1a', 0.6 + Math.sin(G.time * 12) * 0.1); drawIcon(ctx, 'phoenix', x - this.facing * r * 0.9, y - 4, r * 2.2, -this.facing * 0.6, -this.facing); }
+    if (e.divine) glow(ctx, x, y, r * 3, '#fff2a0', 0.55 + Math.sin(G.time * 6) * 0.1);
     const wi = this.item();
     if (wi && wi.def.id === 'wings' && alpha > 0.2) {
       const flap = Math.sin(G.time * (this.onGround ? 3 : 16)) * 0.2;
@@ -625,10 +642,12 @@ class Player {
       ctx.fillStyle = gr;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = shade(col, -0.6); ctx.stroke();
+      if (this.pat && !e.timestop) drawPattern(ctx, this.pat, r, col);
       // shine
       ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-r * 0.38, -r * 0.5, r * 0.22, r * 0.13, -0.6, 0, TAU); ctx.fill();
       // face
       this.drawFace(ctx, r);
+      if (this.hat) drawHat(ctx, this.hat, r, this.facing);
     }
     // hit flash
     if (this.hitFlash > 0) { ctx.globalAlpha = alpha * Math.min(1, this.hitFlash * 8); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.globalAlpha = alpha; }
@@ -797,10 +816,13 @@ class Player {
       drawIcon(ctx, id, 0, 0, 42);
     } else {
       const hold = HOLD[id] || {};
-      ctx.translate(h.x, h.y + Math.sin(G.time * 4) * 1.2);
+      let dev = 0;
+      if (aimOn(this)) { const v = aimVec(this); dev = aimDev(this, this.aimA); ctx.translate(this.x + v.x * (this.r + 6), this.y + 4 + v.y * (this.r + 6) + Math.sin(G.time * 4) * 1.2); }
+      else ctx.translate(h.x, h.y + Math.sin(G.time * 4) * 1.2);
       ctx.scale(this.facing, 1);
-      ctx.rotate((hold.rot || 0) - (this.recoil || 0) * 2.2);
+      ctx.rotate((hold.rot || 0) * (dev ? 0.4 : 1) + dev * this.facing - (this.recoil || 0) * 2.2);
       drawIcon(ctx, id, (hold.dx || 0) - (this.recoil || 0) * 20, 0, 26 * (hold.s || 1));
+      if (hold.sight) { ctx.globalAlpha *= 0.55; ctx.strokeStyle = '#ff3a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(26, -2); ctx.lineTo(760, -2); ctx.stroke(); }
     }
     ctx.restore();
   }

@@ -72,16 +72,48 @@ function navNext(from, to) {
 }
 
 const BOT_DIFF = [
-  { name: 'Easy', think: 0.45, miss: 0.45, dodge: 0, luckyBias: 0.4 },
-  { name: 'Normal', think: 0.24, miss: 0.15, dodge: 0.35, luckyBias: 0.7 },
-  { name: 'Hard', think: 0.11, miss: 0.0, dodge: 0.8, luckyBias: 1 },
-  { name: 'Insane', think: 0.05, miss: 0.0, dodge: 1, luckyBias: 1 },
+  { name: 'Easy', think: 0.55, miss: 0.55, dodge: 0, luckyBias: 0.35 },
+  { name: 'Normal', think: 0.3, miss: 0.28, dodge: 0.22, luckyBias: 0.6 },
+  { name: 'Hard', think: 0.15, miss: 0.1, dodge: 0.6, luckyBias: 0.9 },
+  { name: 'Insane', think: 0.08, miss: 0.04, dodge: 0.85, luckyBias: 1 },
+];
+// every bot gets a random personality: how it moves and which attacks it likes
+const BOT_PERS = [
+  { name: 'Brawler', keep: 0, lucky: 0.8, hop: 0.15, wander: 0.02, mult: { melee: 1.5, move: 1.4, shoot: 0.8, lob: 0.7, trap: 0.5 } },
+  { name: 'Sniper', keep: 380, lucky: 1, hop: 0.1, wander: 0.03, cautious: true, mult: { shoot: 1.5, lob: 1.3, melee: 0.7, move: 0.6 } },
+  { name: 'Trickster', keep: 200, lucky: 1, hop: 0.35, wander: 0.12, mult: { trap: 2.2, auto: 1.4, special: 1.3, melee: 0.8 } },
+  { name: 'Collector', keep: 240, lucky: 1.5, hop: 0.2, wander: 0.04, cautious: true, mult: { heal: 1.4, buff: 1.5, auto: 1.2 } },
+  { name: 'Hopper', keep: 120, lucky: 0.9, hop: 0.9, wander: 0.06, mult: { lob: 1.4, move: 1.3, shoot: 1.1 } },
 ];
 class BotCtrl {
   constructor(diff = 1) {
     this.d = BOT_DIFF[diff]; this.diff = diff;
     this.thinkT = rand(0.3); this.goal = null; this.fire = null; this.jumpHoldT = 0;
     this.stuckT = 0; this.lastX = 0; this.mem = { x: 0, y: 0 }; this.dodgeT = 0; this.wander = 0;
+    this.pers = pick(BOT_PERS);
+    this.prog = { best: 1e9, t: 0, gx: 0, gy: 0 }; this.unstuck = 0; this.unDir = 1; this.stuckN = 0; this.alt = null; this.altT = 0;
+  }
+  // progress watchdog: if we stop getting closer to the goal, try an escape move, then a different destination
+  watch(p, dt) {
+    const g = this.goal;
+    if (this.altT > 0) this.altT -= dt;
+    if (!g || p.dead || p.locked() || p.dash || p.grapple) { this.prog.t = 0; return; }
+    if (Math.abs(g.x - this.prog.gx) + Math.abs(g.y - this.prog.gy) > 120) { this.prog = { best: 1e9, t: 0, gx: g.x, gy: g.y }; }
+    const d = Math.abs(g.x - p.x) + Math.abs(g.y - p.y) * 0.8;
+    if (d < (g.stop || 20) + 50 || (g.keep && d < g.keep + 120)) { this.prog.t = 0; this.prog.best = d; this.stuckN = 0; return; }
+    if (d < this.prog.best - 24) { this.prog.best = d; this.prog.t = 0; this.stuckN = Math.max(0, this.stuckN - 0.02); }
+    else this.prog.t += dt;
+    if (this.prog.t > 1.6) {
+      this.prog.t = 0; this.prog.best = 1e9; this.stuckN++;
+      const l = groundBelow(p.x - 90, p.y, 300) !== null, r = groundBelow(p.x + 90, p.y, 300) !== null;
+      this.unDir = l && r ? (Math.random() < 0.5 ? -1 : 1) * (this.stuckN % 2 ? -1 : 1) : l ? -1 : r ? 1 : -Math.sign(g.x - p.x) || 1;
+      this.unstuck = rand(0.6, 1.0);
+      if (this.stuckN >= 2 && world.spots.length) {
+        // give up on that goal for a bit: go somewhere else on the map
+        const s = pick(world.spots.filter(s => Math.abs(s.x - p.x) < 700) .concat([pick(world.spots)]));
+        this.alt = { x: s.x, y: s.y, stop: 20 }; this.altT = 2.5; this.stuckN = 0;
+      }
+    }
   }
   read(p, ev, dt) {
     const inp = { left: false, right: false, jump: false, down: false, jumpP: false, useP: false, use: false, prev: false, next: false, slot: -1 };
@@ -89,7 +121,16 @@ class BotCtrl {
     if (G.state !== 'play' && !G.demo) return inp;
     this.thinkT -= dt;
     if (this.thinkT <= 0) { this.thinkT = this.d.think * rand(0.7, 1.3); this.think(p); }
-    this.drive(p, inp, dt);
+    this.watch(p, dt);
+    if (this.unstuck > 0) {
+      this.unstuck -= dt;
+      const ahead = groundBelow(p.x + this.unDir * (p.r + 24), p.y, 300) !== null;
+      if (p.onGround && !ahead) this.unDir = -this.unDir;
+      if (p.onGround && Math.random() < 0.25) { inp.jumpP = true; this.jumpHoldT = 0.4; }
+      if (p.onGround && p.standingOnPlank() && Math.random() < 0.3) inp.down = true;
+      this.finish(p, inp, this.unDir, dt);
+    } else this.drive(p, inp, dt);
+    if (p.onGround && !inp.jumpP && Math.random() < this.pers.hop * dt && groundBelow(p.x - 70, p.y, 200) !== null && groundBelow(p.x + 70, p.y, 200) !== null) { inp.jumpP = true; this.jumpHoldT = rand(0.1, 0.4); }
     // pending item use
     if (this.fire) {
       const f = this.fire;
@@ -122,7 +163,7 @@ class BotCtrl {
     let lb = null, lbd = 1e9;
     for (const b of G.lucky) {
       if (b.opened) continue;
-      const d = (Math.abs(b.x - p.x) + Math.abs(b.y - p.y) * 1.6) * (b.dia ? 0.55 : 1);
+      const d = (Math.abs(b.x - p.x) + Math.abs(b.y - p.y) * 1.6) * (b.rb ? 0.4 : b.dia ? 0.55 : 1);
       if (d < lbd && !b.vy && groundBelow(b.x, b.y, 600) !== null) { lbd = d; lb = b; }
     }
     const fd = tgt ? dist(p.x, p.y, tgt.x, tgt.y) : 1e9;
@@ -149,14 +190,25 @@ class BotCtrl {
 
     this.chooseUse(p, tgt, fd);
 
-    const wantItems = lb && nItems < 5 && (nItems === 0 || lbd < fd * 0.75 * this.d.luckyBias + 60 || (nItems < 3 && lbd < 700 && Math.random() < this.d.luckyBias));
+    const bias = this.d.luckyBias * this.pers.lucky;
+    const wantItems = lb && nItems < 5 && (nItems === 0 || lbd < fd * 0.75 * bias + 60 || (nItems < 3 && lbd < 700 && Math.random() < bias));
+    if (this.altT > 0 && this.alt) { this.goal = this.alt; return; }
+    if (this.wanderT > 0) { this.wanderT -= this.d.think; return; }
+    if (tgt && Math.random() < this.pers.wander && world.spots.length) {
+      const s = pick(world.spots.filter(s => Math.abs(s.x - p.x) < 450 && Math.abs(s.y - p.y) < 250).concat([{ x: p.x, y: p.y }]));
+      this.goal = { x: s.x, y: s.y, stop: 20 }; this.wanderT = rand(0.6, 1.4); return;
+    }
     if (wantItems) this.goal = { x: lb.x, y: lb.y, stop: 4 };
+    else if (tgt && this.pers.cautious && p.hp < 35 && tgt.hp > p.hp) {
+      // low on health: back off and keep distance
+      this.goal = { x: tgt.x, y: tgt.y, stop: 30, keep: 460 };
+    }
     else if (tgt && !this.overGround(tgt)) {
       // target is flying off-stage: hold position near the edge instead of following them into the void
       this.goal = { x: p.x + Math.sign(tgt.x - p.x) * 30, y: p.y, stop: 40 };
     } else if (tgt) {
       const style = this.style(p);
-      this.goal = { x: tgt.x, y: tgt.y, stop: style === 'melee' ? 16 : 30, keep: style === 'ranged' ? 280 : 0 };
+      this.goal = { x: tgt.x, y: tgt.y, stop: style === 'melee' ? 16 : 30, keep: style === 'ranged' ? Math.max(280, this.pers.keep) : this.pers.keep > 300 ? 0 : 0 };
     } else this.goal = { x: WORLD_W / 2, y: WORLD_H / 2, stop: 50 };
     if (this.diff === 0 && Math.random() < 0.12) this.goal = { x: p.x + rand(-250, 250), y: p.y, stop: 10 };
   }
@@ -198,6 +250,7 @@ class BotCtrl {
           break;
       }
       if (def.id === 'boomerang' && inst.data.out) s = 0;
+      s *= (this.pers.mult[a.t] || 1) * rand(0.75, 1.25);
       if (s > bs) { bs = s; best = i; }
     }
     if (best >= 0) {
