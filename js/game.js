@@ -430,11 +430,7 @@ function drawCard(p, x0, y0) {
         ctx.strokeStyle = rbCol(G.time * 0.7 + i * 0.13); ctx.lineWidth = 3; roundRect(ctx, -sz / 2 + 1.5, -sz / 2 + 1.5, sz - 3, sz - 3, 9); ctx.stroke();
       }
       if (s.def.alt) {
-        const rdy = !(s.altCd > 0);
-        ctx.save(); ctx.translate(-sz / 2 + 9, sz / 2 - 10);
-        if (!rdy) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,210,74,0.5)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 8, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - s.altCd / s.def.alt.cd)); ctx.fill(); }
-        starPath(ctx, 0, 0, 7, 3, 5); ctx.fillStyle = rdy ? '#ffd24a' : 'rgba(200,200,200,0.6)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#5a3a00'; ctx.stroke();
-        ctx.restore();
+        drawSpecialBadge(ctx, -sz / 2 + 10, sz / 2 - 11, 10, s.altCd > 0 ? clamp(1 - s.altCd / s.def.alt.cd, 0, 1) : 1);
       }
       if (s.diamond) {
         ctx.fillStyle = 'rgba(106,240,255,0.16)'; roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.fill();
@@ -787,7 +783,7 @@ function screenControls(ev) {
     '• Empty slot selected = punch with your fists.',
     '• Knock your opponent off the map or drain their HP to take a life.',
     '• The lower your HP, the further you fly when hit!',
-    '• Mythic & legendary items have a ★ SPECIAL move: Down + Use (or G / right-click).',
+    '• Mythic, legendary, epic and some rare items have a ★ SPECIAL move: Down + Use (or G / right-click).',
     '• Move the mouse to AIM (computer). On phones drag USE to aim.',
     '• Explosions destroy brick & crate blocks (they grow back).',
     '• ESC = pause    M = mute',

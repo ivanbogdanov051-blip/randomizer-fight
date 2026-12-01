@@ -105,6 +105,22 @@ const THEMES = {
     sky: ['#07031a', '#24084a', '#5a1a6a'], stone: '#2c2c4e', top: '#3af0ff', topDark: '#1a8aa8', brick: '#3a2a5e', crate: '#c84aa0', plank: '#5a4a7a',
     m1: '#2a1a4a', m2: '#1a1036', m3: '#0e0820', moon: true, stars: true, cloud: '#5a2a8a', cloudA: 0.3, ambient: 'neon', fog: '#c81ab8',
   },
+  desert: {
+    sky: ['#e88a3a', '#f8c87a', '#fff0c8'], stone: '#c8a06a', top: '#f0d090', topDark: '#c8a060', brick: '#d88a4a', crate: '#a8743d', plank: '#8a5a2a',
+    m1: '#e8b878', m2: '#d09858', m3: '#a87040', sun: '#fff8d0', cloud: '#fff0d8', cloudA: 0.5, ambient: 'dust', fog: '#5a2a0a',
+  },
+  space: {
+    sky: ['#02010a', '#0a0a2a', '#1a1040'], stone: '#5a6078', top: '#9ab8d8', topDark: '#5a7898', brick: '#4a4a6a', crate: '#6a7a9a', plank: '#7a8aa8',
+    m1: '#2a2050', m2: '#1a1438', m3: '#100c24', moon: true, stars: true, cloud: '#4a3a8a', cloudA: 0.2, ambient: 'space', fog: '#4a1a8a',
+  },
+  autumn: {
+    sky: ['#f08a5a', '#f8c09a', '#fff0d8'], stone: '#8a7a6a', top: '#e8783a', topDark: '#a8481a', brick: '#a85a3a', crate: '#b07a3e', plank: '#8a5a2a',
+    m1: '#e0986a', m2: '#c0704a', m3: '#8a4a2a', sun: '#fff0c0', cloud: '#ffffff', cloudA: 0.7, ambient: 'leaves', leaves: ['#e8783a', '#c8481a', '#f0b03a', '#a8381a'], fog: '#3a1a0a',
+  },
+  beach: {
+    sky: ['#2a9ad8', '#8ad8f8', '#e8fbff'], stone: '#d8c08a', top: '#f8e8b0', topDark: '#d8c088', brick: '#8a5a3a', crate: '#a8743d', plank: '#8a5a32',
+    m1: '#6ac8e8', m2: '#3aa8d8', m3: '#1a88b8', sun: '#fffbe0', cloud: '#ffffff', cloudA: 0.9, ambient: 'bubbles', fog: '#0a4a7a',
+  },
   candy: {
     sky: ['#ff8fcf', '#ffc6e6', '#fff0f8'], stone: '#9b7fd0', top: '#7ff0c8', topDark: '#3fc49a', brick: '#ff7aa8', crate: '#ffb26b', plank: '#e48a5a',
     m1: '#ffb0dc', m2: '#e690c9', m3: '#c070b0', sun: '#fffbe0', cloud: '#ffffff', cloudA: 0.9, ambient: 'sparkle', fog: '#5a2a6a',
@@ -206,6 +222,46 @@ const MAPS = [
       b.fill(25, 22, 10, 12, T.BRICK); b.fill(25, 22, 10, 1, T.STONE);
       b.mplat(9, 17, 4); b.mplat(19, 19, 5); b.plat(26, 15, 8); b.mplat(14, 12, 5); b.mplat(4, 12, 3); b.plat(28, 8, 4);
       b.fill(29, 20, 2, 2, T.CRATE); b.mfill(7, 19, 1, 1, T.CRATE);
+    },
+  },
+  {
+    name: 'Desert Pyramid', theme: 'desert', spawns: [[7, 23], [52, 23]],
+    build(b) {
+      b.fill(20, 26, 20, 2, T.STONE); b.fill(22, 28, 16, 1, T.STONE); b.fill(25, 29, 10, 1, T.STONE);
+      b.fill(22, 24, 16, 2, T.BRICK); b.fill(24, 22, 12, 2, T.BRICK); b.fill(26, 20, 8, 2, T.BRICK); b.fill(28, 18, 4, 2, T.BRICK);
+      b.mfill(3, 23, 9, 3, T.STONE); b.mfill(5, 26, 5, 1, T.STONE);
+      b.mplat(13, 20, 5); b.mplat(6, 16, 5); b.mplat(15, 13, 4); b.plat(26, 13, 8); b.mplat(22, 9, 3); b.mplat(2, 11, 3);
+      b.mfill(10, 22, 1, 1, T.CRATE); b.fill(29, 16, 2, 2, T.CRATE);
+    },
+  },
+  {
+    name: 'Space Station', theme: 'space', spawns: [[7, 21], [52, 21]],
+    build(b) {
+      b.fill(22, 24, 16, 2, T.STONE); b.fill(24, 26, 12, 1, T.STONE); b.fill(28, 27, 4, 1, T.STONE);
+      b.mfill(3, 21, 10, 2, T.STONE); b.mfill(5, 23, 6, 1, T.STONE);
+      b.mplat(14, 19, 5); b.mplat(8, 14, 5); b.mfill(19, 16, 3, 1, T.BRICK); b.plat(26, 18, 8);
+      b.mplat(16, 10, 4); b.plat(27, 11, 6); b.mplat(3, 9, 3); b.plat(29, 6, 2);
+      b.mfill(12, 20, 1, 1, T.CRATE); b.fill(29, 22, 2, 2, T.CRATE);
+    },
+  },
+  {
+    name: 'Autumn Village', theme: 'autumn', spawns: [[6, 23], [53, 23]],
+    build(b) {
+      b.fill(14, 27, 32, 2, T.STONE); b.fill(16, 29, 28, 1, T.STONE); b.fill(20, 30, 20, 1, T.STONE);
+      b.mfill(17, 24, 4, 3, T.BRICK); b.mplat(16, 23, 6);
+      b.mfill(2, 23, 8, 3, T.STONE); b.mfill(4, 26, 4, 1, T.STONE);
+      b.mplat(9, 19, 5); b.mplat(3, 14, 4); b.mplat(13, 15, 5); b.plat(26, 20, 8); b.plat(27, 14, 6); b.mplat(21, 10, 3);
+      b.mfill(23, 26, 1, 1, T.CRATE); b.fill(29, 25, 2, 2, T.CRATE);
+    },
+  },
+  {
+    name: 'Pirate Cove', theme: 'beach', spawns: [[7, 22], [52, 22]],
+    build(b) {
+      b.mfill(3, 22, 12, 2, T.BRICK); b.mfill(4, 24, 10, 1, T.BRICK); b.mfill(6, 25, 6, 1, T.BRICK); b.mfill(2, 20, 2, 2, T.BRICK);
+      b.mplat(8, 18, 3); b.mplat(6, 14, 7);
+      b.fill(25, 25, 10, 2, T.STONE); b.fill(27, 27, 6, 1, T.STONE);
+      b.mplat(17, 21, 5); b.mplat(13, 17, 3); b.plat(26, 20, 8); b.plat(26, 14, 8); b.mplat(19, 10, 3); b.mplat(2, 9, 3);
+      b.mfill(14, 21, 1, 1, T.CRATE); b.fill(29, 23, 2, 2, T.CRATE);
     },
   },
 ];
@@ -441,8 +497,10 @@ function spawnAmbient(dt) {
     case 'fireflies': P({ x, y, vx: rand(-20, 20), vy: rand(-20, 20), life: rand(2, 5), size: rand(1.5, 3), color: pick(['#c8ff6a', '#fff27a']), glow: true }); break;
     case 'snow': P({ x, y: y - vh * 0.6, vx: rand(-30, 10), vy: rand(40, 90), life: rand(5, 9), size: rand(1.5, 3.5), color: '#ffffff', alpha: 0.9, shrink: false }); break;
     case 'embers': P({ x, y: y + vh * 0.3, vx: rand(-20, 20), vy: rand(-90, -40), life: rand(2, 4), size: rand(1.5, 3), color: pick(['#ffb02a', '#ff6a1a', '#ffdd55']), glow: true }); break;
-    case 'leaves': P({ type: 'square', x, y: y - vh * 0.5, vx: rand(10, 50), vy: rand(30, 70), life: rand(5, 8), size: rand(3, 5), color: pick(['#4ac84a', '#2a8a3a', '#9ae05a']), vr: rand(-3, 3), alpha: 0.85, shrink: false }); break;
+    case 'leaves': P({ type: 'square', x, y: y - vh * 0.5, vx: rand(10, 50), vy: rand(30, 70), life: rand(5, 8), size: rand(3, 5), color: pick(th.leaves || ['#4ac84a', '#2a8a3a', '#9ae05a']), vr: rand(-3, 3), alpha: 0.85, shrink: false }); break;
     case 'neon': P({ x, y, vx: 0, vy: rand(-25, -8), life: rand(2, 4), size: rand(1.5, 3), color: pick(['#3af0ff', '#ff4ad8', '#b06aff']), glow: true }); break;
+    case 'bubbles': P({ x, y: y + vh * 0.4, vx: rand(-10, 10), vy: rand(-60, -25), life: rand(2, 4), size: rand(2, 4), color: pick(['#ffffff', '#bff0ff']), alpha: 0.6, shrink: false }); break;
+    case 'space': if (Math.random() < 0.3) P({ type: 'star', x, y, vx: rand(-60, -20), vy: rand(-5, 5), life: rand(1.5, 3), size: rand(1.5, 3), color: pick(['#ffffff', '#c8b8ff', '#9ae8ff']), glow: true, vr: 1 }); else P({ x, y, vx: rand(-8, 8), vy: rand(-8, 8), life: rand(2, 4), size: rand(1, 2), color: '#ffffff', glow: true, alpha: 0.7 }); break;
     case 'sparkle': P({ type: 'star', x, y, vx: 0, vy: rand(-15, -4), life: rand(1, 2.5), size: rand(2, 4), color: pick(['#ffffff', '#ffe0f4', '#c8fff0']), glow: true, vr: 1 }); break;
   }
 }

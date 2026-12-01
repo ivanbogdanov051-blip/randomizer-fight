@@ -10,7 +10,7 @@ const TBTN = [
   { id: 'TUse', label: 'USE', x: 1030, y: 640, r: 54, col: '#ff8a5a' },
   { id: 'TNext', label: 'SWAP', x: 1188, y: 470, r: 38, col: '#4aa8ff' },
   { id: 'TDrop', label: 'DROP', x: 1066, y: 520, r: 30, col: '#bbbbbb' },
-  { id: 'TAlt', label: '★', x: 905, y: 664, r: 38, col: '#ffd24a', special: true },
+  { id: 'TAlt', label: '★', x: 900, y: 656, r: 44, col: '#ffd24a', special: true },
 ];
 const TPAUSE = { x: 760, y: 40, r: 24 };
 // buttons are laid out for a 1280x720 screen and pinned to the real right/bottom edges
@@ -96,6 +96,16 @@ function touchPromptCode() {
   if (c) NET.joinCode = c;
 }
 
+// the gold ★ SPECIAL button: shows the charge and the special's name
+function drawSpecialButton(b0) {
+  const me = G.players[G.localIdx || 0], it = me && me.item(); if (!it || !it.def.alt) return;
+  const q = bpos(b0), down = keys[b0.id], cd = it.altCd > 0 ? it.altCd : 0, k = cd > 0 ? clamp(1 - cd / it.def.alt.cd, 0, 1) : 1;
+  ctx.save(); ctx.globalAlpha = k >= 1 ? 0.95 : 0.75;
+  drawSpecialBadge(ctx, q.x, q.y, q.r * (down ? 0.92 : 1), k, { secs: cd });
+  ctx.globalAlpha = 0.95; ctx.font = F(14); ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  const nm = it.def.alt.name.toUpperCase(); ctx.strokeText(nm, q.x, q.y - q.r - 10); ctx.fillStyle = k >= 1 ? '#ffe680' : '#bbbbcc'; ctx.fillText(nm, q.x, q.y - q.r - 10);
+  ctx.restore();
+}
 // aim on touch screens: dragging the USE button aims; otherwise pushing the joystick aims
 function touchAim() {
   if (TOUCH.shot && performance.now() - TOUCH.shot.t < 400) return TOUCH.shot.a;
@@ -130,7 +140,7 @@ function drawTouch() {
   if (!st) { ctx.font = F(16); ctx.textAlign = 'center'; ctx.fillStyle = '#1a1030'; ctx.fillText('MOVE', bx, by + 6); }
   // buttons
   for (const b0 of TBTN) {
-    if (b0.special && !touchHasSpecial()) continue;
+    if (b0.special) { if (touchHasSpecial()) drawSpecialButton(b0); continue; }
     const b = Object.assign({}, b0, bpos(b0));
     const down = keys[b.id];
     ctx.globalAlpha = down ? 0.85 : 0.5;
