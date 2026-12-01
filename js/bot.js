@@ -139,7 +139,7 @@ class BotCtrl {
       else {
         inp.slot = f.slot;
         if (f.face && p.facing !== f.face) { inp.left = f.face < 0; inp.right = f.face > 0; }
-        else if (p.sel === f.slot) { inp.useP = true; this.fire = null; }
+        else if (p.sel === f.slot) { if (f.alt) inp.altP = true; else { inp.useP = true; inp.down = false; } this.fire = null; }
       }
     }
     if (inp.jumpP) inp.jump = true;
@@ -226,9 +226,20 @@ class BotCtrl {
   }
   chooseUse(p, tgt, fd) {
     if (!tgt || this.fire) return;
-    let best = -1, bs = 0;
+    let best = -1, bs = 0, bestAlt = false;
     const dx = tgt.x - p.x, dy = tgt.y - p.y, ad = Math.abs(dx), ady = Math.abs(dy);
     const tr = tgt.r || 20;
+    const scoreAi = (a, def, inst) => {
+      switch (a.t) {
+        case 'melee': return ad < (a.range || 70) + tr && ady < 45 + tr * 0.5 ? 3 : 0;
+        case 'shoot': return ad < (a.range || 800) && ady < (a.dy || 45) && ad > 40 ? 2.5 : 0;
+        case 'lob': return ad < (a.range || 600) && ady < (a.dy || 140) && ad > 80 ? 2 : 0;
+        case 'auto': return fd < (a.range || 900) && !tgt.ghost ? 2.2 : 0;
+        case 'move': return ady < 40 && ad < (a.range || 400) && ad > 50 ? 2.6 : 0;
+        case 'heal': return p.hp < (a.hp || 55) ? 4 : 0;
+        default: return 0;
+      }
+    };
     for (let i = 0; i < 5; i++) {
       const inst = p.slots[i];
       if (!inst || inst.cd > 0) continue;
@@ -251,13 +262,17 @@ class BotCtrl {
       }
       if (def.id === 'boomerang' && inst.data.out) s = 0;
       s *= (this.pers.mult[a.t] || 1) * rand(0.75, 1.25);
-      if (s > bs) { bs = s; best = i; }
+      if (s > bs) { bs = s; best = i; bestAlt = false; }
+      if (def.alt && !(inst.altCd > 0)) {
+        const sa = scoreAi(def.alt.ai || { t: 'none' }, def, inst) * 1.25 * rand(0.75, 1.25);
+        if (sa > bs) { bs = sa; best = i; bestAlt = true; }
+      }
     }
     if (best >= 0) {
       if (Math.random() < this.d.miss) return;
-      const t = p.slots[best].def.ai.t;
+      const bd = p.slots[best].def, t = (bestAlt ? bd.alt.ai : bd.ai).t;
       const needFace = t === 'melee' || t === 'shoot' || t === 'lob' || t === 'move';
-      this.fire = { slot: best, face: needFace ? (Math.sign(dx) || 1) : 0, t: 0.5 };
+      this.fire = { slot: best, face: needFace ? (Math.sign(dx) || 1) : 0, t: 0.5, alt: bestAlt };
     } else if (ad < 60 && ady < 40) {
       // punch with an empty slot
       const e = p.freeSlot();

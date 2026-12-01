@@ -30,7 +30,7 @@ function toLogical(e) {
   return { x: ((e.clientX - r.left) * dpr - VX) / VS, y: ((e.clientY - r.top) * dpr - VY) / VS };
 }
 canvas.addEventListener('mousemove', e => { const p = toLogical(e); if (Math.abs(p.x - mouse.x) + Math.abs(p.y - mouse.y) > 2 && G.state === 'play' && !(typeof TOUCH !== 'undefined' && TOUCH.on)) mouse.aim = true; mouse.x = p.x; mouse.y = p.y; mouse.moved = true; });
-canvas.addEventListener('mousedown', e => { AudioSys.init(); const p = toLogical(e); mouse.x = p.x; mouse.y = p.y; if (e.button === 0) { edges.Mouse0 = true; keys.Mouse0 = true; } });
+canvas.addEventListener('mousedown', e => { AudioSys.init(); const p = toLogical(e); mouse.x = p.x; mouse.y = p.y; if (e.button === 0) { edges.Mouse0 = true; keys.Mouse0 = true; } if (e.button === 2) { edges.Mouse2 = true; } });
 window.addEventListener('mouseup', e => { if (e.button === 0) keys.Mouse0 = false; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.deltaY < 0) edges.WheelUp = true; else edges.WheelDown = true; mouse.wheel += e.deltaY; }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -429,6 +429,13 @@ function drawCard(p, x0, y0) {
       if (s.def.rarity === 'M') {
         ctx.strokeStyle = rbCol(G.time * 0.7 + i * 0.13); ctx.lineWidth = 3; roundRect(ctx, -sz / 2 + 1.5, -sz / 2 + 1.5, sz - 3, sz - 3, 9); ctx.stroke();
       }
+      if (s.def.alt) {
+        const rdy = !(s.altCd > 0);
+        ctx.save(); ctx.translate(-sz / 2 + 9, sz / 2 - 10);
+        if (!rdy) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,210,74,0.5)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 8, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - s.altCd / s.def.alt.cd)); ctx.fill(); }
+        starPath(ctx, 0, 0, 7, 3, 5); ctx.fillStyle = rdy ? '#ffd24a' : 'rgba(200,200,200,0.6)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#5a3a00'; ctx.stroke();
+        ctx.restore();
+      }
       if (s.diamond) {
         ctx.fillStyle = 'rgba(106,240,255,0.16)'; roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 10); ctx.fill();
         ctx.strokeStyle = 'rgba(106,240,255,' + (0.6 + Math.sin(G.time * 4 + i) * 0.3) + ')'; ctx.lineWidth = 2; roundRect(ctx, -sz / 2 + 1.5, -sz / 2 + 1.5, sz - 3, sz - 3, 9); ctx.stroke();
@@ -468,7 +475,7 @@ function drawCard(p, x0, y0) {
   let ly = y0 + chh + 16;
   ctx.font = F(15); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
   let label, col;
-  if (it) { label = it.def.name + (it.uses !== Infinity ? `  ·  ${it.uses} left` : '  ·  ∞'); col = RARITY[it.def.rarity].color; }
+  if (it) { label = it.def.name + (it.uses !== Infinity ? `  ·  ${it.uses} left` : '  ·  ∞'); col = RARITY[it.def.rarity].color; if (it.def.alt) label += it.altCd > 0 ? `  ·  ★ ${it.altCd.toFixed(1)}s` : `  ·  ★ ${it.def.alt.name} READY`; }
   else { label = 'Fists  ·  punch!'; col = '#bbbbbb'; }
   drawIcon(ctx, it ? it.def.id : 'fist', x0 + 20, ly, 20);
   ctx.font = F(15); ctx.textAlign = 'left'; ctx.strokeText(label, x0 + 34, ly); ctx.fillStyle = col; ctx.fillText(label, x0 + 34, ly);
@@ -696,6 +703,7 @@ function screenBook(ev) {
     ctx.fillStyle = RARITY[k].color; ctx.fillText(`${RARITY[k].name} (${n})`, lx, 92); lx += 200;
   }
   ctx.font = F(14); ctx.fillStyle = '#6af0ff'; ctx.fillText('RAINBOW blocks always give a MYTHIC item  •  DIAMOND blocks: no commons, more epics & legendaries, DOUBLE uses', W / 2, 110);
+  let bookTip = null;
   const cols = 4, cw = 292, chh = 92, gx = 12, gy = 12;
   const x0 = (W - (cols * cw + (cols - 1) * gx)) / 2, top = 124, bottom = H - 70;
   const rows = Math.ceil(ITEM_LIST.length / cols);
@@ -720,10 +728,18 @@ function screenBook(ev) {
     ctx.textAlign = 'left'; ctx.font = F(17); ctx.fillStyle = rc; ctx.fillText(d.name, x + 70, y + 18);
     ctx.font = F(11); ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.fillText(d.uses === Infinity ? 'Unlimited uses' : d.uses === 1 ? 'Single use' : `${d.uses} uses`, x + 70, y + 36);
+    if (d.alt) { const uw = ctx.measureText(d.uses === Infinity ? 'Unlimited uses' : d.uses === 1 ? 'Single use' : `${d.uses} uses`).width; ctx.fillStyle = '#ffd24a'; ctx.fillText('  ★ SPECIAL: ' + d.alt.name, x + 70 + uw, y + 36); ctx.fillStyle = 'rgba(255,255,255,0.55)'; }
+    if (d.alt && hov) bookTip = { d, x, y: y + chh };
     ctx.font = '12px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#dfe4f0';
     wrapText(d.desc, x + 70, y + 54, cw - 80, 15);
   });
   ctx.restore();
+  if (bookTip) {
+    const { d, x } = bookTip, ty = Math.min(bookTip.y + 4, H - 80);
+    ctx.fillStyle = 'rgba(40,28,6,0.96)'; roundRect(ctx, x, ty, cw, 62, 10); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = F(14); ctx.fillStyle = '#ffd24a'; ctx.textAlign = 'left'; ctx.fillText('★ ' + d.alt.name + '  (' + d.alt.cd + 's cooldown)', x + 10, ty + 18);
+    ctx.font = '12px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#fff6d8'; wrapText(d.alt.desc, x + 10, ty + 36, cw - 20, 14);
+  }
   // scrollbar
   if (maxScroll > 0) {
     const sh = (bottom - top) * (bottom - top) / (rows * (chh + gy));
@@ -758,11 +774,11 @@ function screenControls(ev) {
   panel(40, 86, 580, 312); panel(660, 86, 580, 312);
   ctx.font = F(22); ctx.textAlign = 'left'; ctx.fillStyle = PCOL[0]; ctx.fillText('VS BOT  (solo)', 62, 114);
   ctx.fillStyle = PCOL[0]; ctx.fillText('VS PLAYER: Player 1', 682, 114);
-  controlRows(62, 150, [['Move', ['A', 'D', '←', '→']], ['Jump', ['W', 'SPACE', '↑']], ['Drop / fast fall', ['S', '↓']], ['Use item', ['F', 'J', 'ENTER', 'CLICK']], ['Switch slot', ['Q', 'E', 'WHEEL']], ['Pick slot', ['1', '2', '3', '4', '5']], ['Throw away item', ['R', 'X']]]);
-  controlRows(682, 150, [['Move', ['A', 'D']], ['Jump', ['W']], ['Drop / fast fall', ['S']], ['Use item', ['F', 'G']], ['Switch slot', ['Q', 'E']], ['Pick slot', ['1', '2', '3', '4', '5']], ['Throw away item', ['R']]]);
+  controlRows(62, 150, [['Move', ['A', 'D', '←', '→']], ['Jump', ['W', 'SPACE', '↑']], ['Drop / fast fall', ['S', '↓']], ['Use item', ['F', 'J', 'CLICK']], ['★ Special', ['G', 'K', 'R-CLICK']], ['Switch slot', ['Q', 'E', 'WHEEL']], ['Pick slot', ['1', '2', '3', '4', '5']], ['Throw away item', ['R', 'X']]]);
+  controlRows(682, 150, [['Move', ['A', 'D']], ['Jump', ['W']], ['Drop / fast fall', ['S']], ['Use item', ['F']], ['★ Special', ['G', 'S+F']], ['Switch slot', ['Q', 'E']], ['Pick slot', ['1', '2', '3', '4', '5']], ['Throw away item', ['R']]]);
   panel(660, 410, 580, 236);
   ctx.font = F(22); ctx.textAlign = 'left'; ctx.fillStyle = PCOL[1]; ctx.fillText('VS PLAYER: Player 2', 682, 436);
-  controlRows(682, 470, [['Move', ['←', '→']], ['Jump', ['↑']], ['Drop / fast fall', ['↓']], ['Use item', ['ENTER', '/', 'NUM0']], ['Switch slot', [',', '.', 'NUM1', 'NUM2']], ['Throw away item', ['\'', 'NUM3']]]);
+  controlRows(682, 470, [['Move', ['←', '→']], ['Jump', ['↑']], ['Drop / fast fall', ['↓']], ['Use item', ['ENTER', '/', 'NUM0']], ['★ Special', ['R-SHIFT', 'NUM5']], ['Switch slot', [',', '.', 'NUM1', 'NUM2']], ['Throw away item', ['\'', 'NUM3']]]);
   panel(40, 410, 580, 236);
   ctx.font = F(22); ctx.fillStyle = '#ffd24a'; ctx.textAlign = 'left'; ctx.fillText('HOW TO PLAY', 62, 436);
   ctx.font = '15px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#e8ecf8';
@@ -771,7 +787,8 @@ function screenControls(ev) {
     '• Empty slot selected = punch with your fists.',
     '• Knock your opponent off the map or drain their HP to take a life.',
     '• The lower your HP, the further you fly when hit!',
-    '• Double jump in the air. Hold ↓ to fall faster / drop through planks.',
+    '• Mythic & legendary items have a ★ SPECIAL move: Down + Use (or G / right-click).',
+    '• Move the mouse to AIM (computer). On phones drag USE to aim.',
     '• Explosions destroy brick & crate blocks (they grow back).',
     '• ESC = pause    M = mute',
   ];

@@ -221,12 +221,13 @@ class Player {
   handPos() { return { x: this.x + this.facing * (this.r + 6), y: this.y + 4 }; }
   cycle(d) { this.sel = (this.sel + d + 5) % 5; this.selT = 0.25; sfx('select'); }
 
-  useItem() {
+  useItem(alt) {
     const inst = this.item();
     if (hasEff(this, 'chicken')) { if (this.punchCd <= 0) { this.punchCd = 0.4; floatText(this.x, this.y - this.r - 24, 'Bawk!', '#ffffff', 16); sfx('pop'); } return; }
     if (!inst) { this.punch(); return; }
-    if (inst.cd > 0) return;
     const def = inst.def;
+    if (alt && def.alt) return this.useSpecial(inst);
+    if (inst.cd > 0) return;
     if (!def.use) { if (def.hint) floatText(this.x, this.y - this.r - 30, def.hint, '#ffffff', 14); return; }
     if (aimOn(this)) { const c = Math.cos(this.aimA); if (Math.abs(c) > 0.02) this.facing = c > 0 ? 1 : -1; AIM = { p: this, a: this.aimA }; }
     const pre = { t: 'use', i: this.i, id: def.id, x: Math.round(this.x), y: Math.round(this.y), f: this.facing, vx: Math.round(this.vx), vy: Math.round(this.vy), en: inst.data.energy, a: aimOn(this) ? Math.round(this.aimA * 100) / 100 : null };
@@ -244,6 +245,21 @@ class Player {
     } else {
       inst.cd = 0.15;
     }
+  }
+  // SPECIAL move of a strong item: no uses spent, separate cooldown
+  useSpecial(inst) {
+    const def = inst.def, sp = def.alt;
+    if ((inst.altCd || 0) > 0) { if ((this.spMsgT || 0) <= 0) { this.spMsgT = 0.5; floatText(this.x, this.y - this.r - 30, sp.name + ': ' + inst.altCd.toFixed(1) + 's', '#bbbbbb', 13); sfx('empty'); } return; }
+    if (aimOn(this)) { const c = Math.cos(this.aimA); if (Math.abs(c) > 0.02) this.facing = c > 0 ? 1 : -1; AIM = { p: this, a: this.aimA }; }
+    const pre = { t: 'use', al: 1, i: this.i, id: def.id, x: Math.round(this.x), y: Math.round(this.y), f: this.facing, vx: Math.round(this.vx), vy: Math.round(this.vy), a: aimOn(this) ? Math.round(this.aimA * 100) / 100 : null };
+    let ok;
+    try { ok = sp.use(this, inst); } finally { AIM = null; }
+    if (ok) {
+      netEvent(pre); this.stats.used++;
+      inst.altCd = sp.cd; inst.cd = Math.max(inst.cd, 0.25);
+      floatText(this.x, this.y - this.r - 34, '★ ' + sp.name.toUpperCase() + '!', '#ffd24a', 20);
+      P({ type: 'ring', x: this.x, y: this.y, size: this.r, grow: 60, lw: 5, life: 0.35, color: '#ffd24a', glow: true });
+    } else inst.altCd = 0.3;
   }
   punch() {
     if (this.punchCd > 0) return;
@@ -265,7 +281,7 @@ class Player {
     this.punchCd -= dt; this.hitFlash -= dt; this.invuln -= dt; this.dropT -= dt; this.knockT -= dt; this.lastHitT -= dt; this.selT -= dt; this.portalCd -= dt; this.recoil = Math.max(0, this.recoil - dt);
     this.histT -= dt; if (this.histT <= 0) { this.histT = 0.1; this.hist.push({ x: this.x, y: this.y, hp: this.hp }); if (this.hist.length > 30) this.hist.shift(); }
     if (this.lastHitT <= 0) this.lastHitBy = null;
-    for (const s of this.slots) if (s && s.cd > 0) s.cd -= dt;
+    for (const s of this.slots) if (s) { if (s.cd > 0) s.cd -= dt; if (s.altCd > 0) s.altCd -= dt; }
     if (this.slotPop) for (let i = 0; i < 5; i++) this.slotPop[i] = Math.max(0, this.slotPop[i] - dt * 3);
     this.hpLag = this.hpLag > this.hp ? Math.max(this.hp, this.hpLag - dt * 40) : this.hp;
     this.rs = approach(this.rs, this.targetR(), dt * 40);
@@ -418,7 +434,9 @@ class Player {
     if (e.frozen) this.vx *= 0.96;
 
     // ---- use item ----
-    if (inp.useP && !locked) this.useItem();
+    this.spMsgT = (this.spMsgT || 0) - dt;
+    if (inp.altP && !locked) this.useItem(true);
+    else if (inp.useP && !locked) this.useItem(!!inp.down);
 
     // ---- physics ----
     const impactVy = this.vy;

@@ -10,6 +10,7 @@ const TBTN = [
   { id: 'TUse', label: 'USE', x: 1030, y: 640, r: 54, col: '#ff8a5a' },
   { id: 'TNext', label: 'SWAP', x: 1188, y: 470, r: 38, col: '#4aa8ff' },
   { id: 'TDrop', label: 'DROP', x: 1066, y: 520, r: 30, col: '#bbbbbb' },
+  { id: 'TAlt', label: '★', x: 905, y: 664, r: 38, col: '#ffd24a', special: true },
 ];
 const TPAUSE = { x: 760, y: 40, r: 24 };
 // buttons are laid out for a 1280x720 screen and pinned to the real right/bottom edges
@@ -17,7 +18,7 @@ const bpos = b => ({ x: VR - (W - b.x), y: VB - (H - b.y), r: b.r });
 const ppos = () => ({ x: TPAUSE.x, y: VT + TPAUSE.y, r: TPAUSE.r });
 for (const m of [KEYMAPS.solo, KEYMAPS.p1]) {
   m.left.push('TLeft'); m.right.push('TRight'); m.down.push('TDown'); m.jump.push('TJump');
-  m.use.push('TUse'); m.next.push('TNext'); m.drop.push('TDrop'); m.touch = true;
+  m.use.push('TUse'); m.next.push('TNext'); m.drop.push('TDrop'); (m.alt = m.alt || []).push('TAlt'); m.touch = true;
 }
 function touchSlotRects() {
   const x0 = hudX((G.localIdx || 0) === 1 && G.players.length > 1 ? 1 : 0) + 12;
@@ -25,14 +26,15 @@ function touchSlotRects() {
 }
 function touchRole(p) {
   const pp = ppos(); if (dist(p.x, p.y, pp.x, pp.y) < pp.r + 14) return 'pause';
-  for (const b of TBTN) { const q = bpos(b); if (dist(p.x, p.y, q.x, q.y) < q.r + 14) return b.id; }
+  for (const b of TBTN) { if (b.special && !touchHasSpecial()) continue; const q = bpos(b); if (dist(p.x, p.y, q.x, q.y) < q.r + 14) return b.id; }
   const rs = touchSlotRects();
   for (let i = 0; i < 5; i++) { const r = rs[i]; if (p.x > r.x - 6 && p.x < r.x + r.w + 6 && p.y > r.y - 6 && p.y < r.y + r.h + 6) return 'TSlot' + (i + 1); }
   if (p.x < (VL + VR) * 0.5 && p.y > VT + 150) return 'stick';
   return null;
 }
+function touchHasSpecial() { const me = G.players[G.localIdx || 0]; const it = me && me.item(); return !!(it && it.def.alt); }
 function touchRecompute() {
-  for (const k of ['TLeft', 'TRight', 'TDown', 'TJump', 'TUse', 'TNext', 'TDrop']) keys[k] = false;
+  for (const k of ['TLeft', 'TRight', 'TDown', 'TJump', 'TUse', 'TNext', 'TDrop', 'TAlt']) keys[k] = false;
   for (const t of TOUCH.pts.values()) {
     if (t.role === 'stick') {
       const dx = t.x - t.sx, dy = t.y - t.sy;
@@ -128,6 +130,7 @@ function drawTouch() {
   if (!st) { ctx.font = F(16); ctx.textAlign = 'center'; ctx.fillStyle = '#1a1030'; ctx.fillText('MOVE', bx, by + 6); }
   // buttons
   for (const b0 of TBTN) {
+    if (b0.special && !touchHasSpecial()) continue;
     const b = Object.assign({}, b0, bpos(b0));
     const down = keys[b.id];
     ctx.globalAlpha = down ? 0.85 : 0.5;

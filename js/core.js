@@ -291,9 +291,9 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 }
 
 const KEYMAPS = {
-  p1: { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW'], down: ['KeyS'], use: ['KeyF', 'KeyG'], prev: ['KeyQ'], next: ['KeyE'], drop: ['KeyR'], slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] },
-  p2: { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], down: ['ArrowDown'], use: ['Enter', 'NumpadEnter', 'Numpad0', 'Slash', 'ShiftRight'], prev: ['Comma', 'Numpad1'], next: ['Period', 'Numpad2'], drop: ['Quote', 'Numpad3'], slots: [] },
-  solo: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['KeyW', 'ArrowUp', 'Space'], down: ['KeyS', 'ArrowDown'], use: ['KeyF', 'KeyJ', 'Enter', 'Mouse0'], prev: ['KeyQ', 'WheelUp'], next: ['KeyE', 'WheelDown'], drop: ['KeyR', 'KeyX'], slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] },
+  p1: { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW'], down: ['KeyS'], use: ['KeyF'], alt: ['KeyG'], prev: ['KeyQ'], next: ['KeyE'], drop: ['KeyR'], slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] },
+  p2: { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], down: ['ArrowDown'], use: ['Enter', 'NumpadEnter', 'Numpad0', 'Slash'], alt: ['ShiftRight', 'Numpad5'], prev: ['Comma', 'Numpad1'], next: ['Period', 'Numpad2'], drop: ['Quote', 'Numpad3'], slots: [] },
+  solo: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['KeyW', 'ArrowUp', 'Space'], down: ['KeyS', 'ArrowDown'], use: ['KeyF', 'KeyJ', 'Enter', 'Mouse0'], alt: ['KeyG', 'KeyK', 'Mouse2'], prev: ['KeyQ', 'WheelUp'], next: ['KeyE', 'WheelDown'], drop: ['KeyR', 'KeyX'], slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] },
 };
 class HumanCtrl {
   constructor(map) { this.map = KEYMAPS[map]; }
@@ -315,7 +315,7 @@ class HumanCtrl {
     return {
       aim,
       left: any(m.left), right: any(m.right), jump: any(m.jump), down: any(m.down),
-      jumpP: anyE(m.jump), downP: anyE(m.down), useP: anyE(m.use), use: any(m.use),
+      jumpP: anyE(m.jump), downP: anyE(m.down), useP: anyE(m.use), use: any(m.use), altP: anyE(m.alt || []),
       prev: anyE(m.prev), next: anyE(m.next), drop: anyE(m.drop), slot,
     };
   }

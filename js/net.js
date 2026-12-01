@@ -103,7 +103,7 @@ class RemoteCtrl {
   push(m) { this.held = m.h || {}; this.aim = m.a === undefined ? null : m.a; const e = m.e || {}; for (const k in e) { if (k === 'slot') this.ev.slot = e.slot; else if (e[k]) this.ev[k] = true; } }
   read() {
     const h = this.held, e = this.ev; this.ev = {};
-    return { aim: this.aim, left: !!h.l, right: !!h.r, jump: !!h.j, down: !!h.d, use: !!h.u, jumpP: !!e.jumpP, useP: !!e.useP, prev: !!e.prev, next: !!e.next, drop: !!e.drop, slot: e.slot !== undefined ? e.slot : -1 };
+    return { aim: this.aim, left: !!h.l, right: !!h.r, jump: !!h.j, down: !!h.d, use: !!h.u, jumpP: !!e.jumpP, useP: !!e.useP, altP: !!e.altP, prev: !!e.prev, next: !!e.next, drop: !!e.drop, slot: e.slot !== undefined ? e.slot : -1 };
   }
 }
 class NullCtrl { read() { return {}; } }
@@ -120,7 +120,7 @@ function snapshot(includeTiles) {
       am: aimOn(p) ? Math.round(p.aimA * 100) / 100 : null,
       d: p.dead ? 1 : 0, inv: r1(p.invuln), sel: p.sel, og: p.onGround ? 1 : 0, kt: r1(p.knockT), ch: r1(p.channel), sl: p.slam ? 1 : 0,
       ds: p.dash ? p.dash.kind : 0, gr: p.grapple ? [Math.round(p.grapple.x), Math.round(p.grapple.y)] : 0, sq: [r1(p.sqx), r1(p.sqy)], sp: r1(p.spin),
-      s: p.slots.map(it => it ? [it.def.id, it.uses === Infinity ? -1 : it.uses, r1(it.cd), it.data.energy !== undefined ? Math.round(it.data.energy) : it.data.fuel !== undefined ? r1(it.data.fuel) : it.data.out ? 1 : 0, it.diamond ? 1 : 0] : 0),
+      s: p.slots.map(it => it ? [it.def.id, it.uses === Infinity ? -1 : it.uses, r1(it.cd), it.data.energy !== undefined ? Math.round(it.data.energy) : it.data.fuel !== undefined ? r1(it.data.fuel) : it.data.out ? 1 : 0, it.diamond ? 1 : 0, it.altCd > 0 ? r1(it.altCd) : 0] : 0),
       ef: Object.keys(p.effects).map(n => [n, r1(p.effects[n].t), r1(p.effects[n].max)]),
       stt: [Math.round(p.stats.dmg), Math.round(p.stats.taken), p.stats.kos, p.stats.deaths, p.stats.lucky, p.stats.used],
     })),
@@ -148,7 +148,7 @@ function clientStep(dt, ev) {
   // read & send local input
   const lp = G.players[1];
   const inp = NET.localCtrl.read(lp, ev, dt);
-  for (const k of ['jumpP', 'useP', 'prev', 'next', 'drop']) if (inp[k]) NET.acc[k] = true;
+  for (const k of ['jumpP', 'useP', 'altP', 'prev', 'next', 'drop']) if (inp[k]) NET.acc[k] = true;
   if (inp.useP) NET.lastAim = inp.aim === undefined ? null : inp.aim === null ? null : Math.round(inp.aim * 100) / 100;
   lp.aimA = inp.aim === undefined ? null : inp.aim;
   if (inp.slot >= 0) NET.acc.slot = inp.slot;
@@ -211,7 +211,7 @@ function applySnapshot(s) {
       const def = ITEMS[sl[0]]; if (!def) { p.slots[k] = null; return; }
       let it = p.slots[k];
       if (!it || it.def !== def) { it = newInst(def); p.slots[k] = it; p.slotPop = p.slotPop || [0, 0, 0, 0, 0]; p.slotPop[k] = 1; }
-      it.uses = sl[1] < 0 ? Infinity : sl[1]; it.cd = sl[2]; it.diamond = !!sl[4];
+      it.uses = sl[1] < 0 ? Infinity : sl[1]; it.cd = sl[2]; it.diamond = !!sl[4]; it.altCd = sl[5] || 0;
       if (def.id === 'charger') it.data.energy = sl[3]; else if (def.id === 'jetpack') it.data.fuel = sl[3]; else if (def.id === 'boomerang') it.data.out = !!sl[3];
     });
     const ef = {};
@@ -229,7 +229,7 @@ function applyEvent(e) {
   switch (e.t) {
     case 'use': {
       if (!p) return;
-      const def = ITEMS[e.id]; if (!def || !def.use) return;
+      const def = ITEMS[e.id]; if (!def || (!def.use && !(e.al && def.alt))) return;
       p.x = e.x; p.y = e.y; p.facing = e.f; p.vx = e.vx || 0; p.vy = e.vy || 0;
       const inst = newInst(def);
       if (inst.data.energy !== undefined) inst.data.energy = e.en || 100;
@@ -237,7 +237,7 @@ function applyEvent(e) {
       const keepAim = p.aimA;
       p.aimA = e.a === undefined ? null : e.a;
       AIM = p.aimA === null ? null : { p, a: p.aimA };
-      try { def.use(p, inst); } catch (err) { }
+      try { if (e.al && def.alt) def.alt.use(p, inst); else def.use(p, inst); } catch (err) { }
       AIM = null; if (p !== G.players[G.localIdx]) p.aimA = null; else p.aimA = keepAim;
       G.replay = false;
       break;
