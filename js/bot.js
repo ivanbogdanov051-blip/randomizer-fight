@@ -157,6 +157,8 @@ class BotCtrl {
     const foe = p.enemy();
     const dec = G.objs.find(o => o.isDecoy && !o.dead && o.owner !== p);
     if (dec) return { x: dec.x, y: dec.y, r: 20, isDecoy: true, vx: 0, vy: 0 };
+    // a monster right next to the bot gets beaten up first
+    if (G.mobs && G.mobs.length) { const m = G.mobs.find(q => !q.dead && mobHostileTo(q, p) && dist(q.x, q.y, p.x, p.y) < 150); if (m && (!foe || dist(foe.x, foe.y, p.x, p.y) > 260)) return m; }
     if (!foe) return null;
     if (hasEff(foe, 'invis')) {
       if (Math.random() < 0.08) this.mem = { x: foe.x + rand(-160, 160), y: foe.y + rand(-60, 60) };

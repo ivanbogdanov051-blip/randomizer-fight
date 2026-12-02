@@ -36,6 +36,7 @@ const EFFECTS = {
 function hasEff(p, n) { return !!(p && p.effects && p.effects[n]); }
 function addEffect(p, name, dur, data = {}) {
   if (!p || p.dead || G.net === 'client') return false;
+  if (p.isMob) return mobEffect(p, name, dur);
   const def = EFFECTS[name];
   if (def.bad && (p.invuln > 0 || hasEff(p, 'shield') || hasEff(p, 'divine'))) {
     if (hasEff(p, 'shield')) { shieldPing(p); }
@@ -74,6 +75,7 @@ function hitFx(t, amt, o = {}) {
 }
 function hurt(t, amt, src, kx = 0, ky = 0, o = {}) {
   if (!t || t.dead || G.net === 'client') return false;
+  if (t.isMob) return mobHurt(t, amt, src && src.stats ? src : null, kx, ky);
   if (t.invuln > 0 || hasEff(t, 'divine')) return false;
   if (hasEff(t, 'shield') && !o.dot) { shieldPing(t); t.vx += kx * 0.12; t.vy += ky * 0.12; return false; }
   if (src && src !== t && src.effects) {
@@ -351,6 +353,10 @@ class Player {
           hurt(o, d.dmg, this, this.facing * d.kb, -420, { melee: true }); if (d.onHit) d.onHit(o);
           burst(o.x, o.y, 16, { type: 'spark', speed: [200, 600], color: d.kind === 'charger' ? ['#7af0ff', '#ffffff'] : ['#ffffff', '#ffe08a'], glow: true });
         }
+      }
+      for (const m of G.mobs) {
+        if (m.dead || d.hits.includes(m) || !mobHostileTo(m, this)) continue;
+        if (dist(this.x, this.y, m.x, m.y) < this.r + m.r + 4) { d.hits.push(m); mobHurt(m, d.dmg, this, this.facing * d.kb, -420); }
       }
       const bx = this.vx;
       this.moveCollide(dt);

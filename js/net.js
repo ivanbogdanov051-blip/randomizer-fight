@@ -5,81 +5,145 @@
 //  and receives snapshots + events (item uses, hits, KOs) so it can
 //  replay the visuals locally.
 // ============================================================
-const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+// the online library ships with the game (no CDN needed); CDNs are only a fallback
+const PEERJS_URLS = ['js/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+// STUN finds a direct route between the two players. When a direct route is blocked (some routers, phones on mobile
+// data, school wifi) the game needs a TURN relay. Free public relays have all shut down, so the game can use your own
+// free relay: make a free account at metered.ca, create a TURN app and paste its "credentials URL" here
+// (https://<your-app>.metered.live/api/v1/turn/credentials?apiKey=...). Leave it empty to play without a relay.
+const TURN_CREDENTIALS_URL = '';
+const ICE_SERVERS = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+];
+const NET_TURN = { list: null, tried: false };
+// fetch relay servers once (if a relay is set up), then go on
+function loadTurn(cb) {
+  const url = TURN_CREDENTIALS_URL || (typeof localStorage !== 'undefined' && localStorage.getItem('rf_turn_url')) || '';
+  if (!url || NET_TURN.tried) return cb();
+  NET_TURN.tried = true;
+  const done = list => { if (Array.isArray(list) && list.length) NET_TURN.list = list; cb(); };
+  try { fetch(url).then(r => r.json()).then(done, () => cb()); } catch (e) { cb(); }
+  setTimeout(() => { if (!NET_TURN.list) NET_TURN.tried = true; }, 4000);
+}
+const hasRelay = () => !!(NET_TURN.list && NET_TURN.list.length);
+const peerOpts = relayOnly => ({ debug: 0, config: { iceServers: ICE_SERVERS.concat(NET_TURN.list || []), iceTransportPolicy: relayOnly && hasRelay() ? 'relay' : 'all' } });
 const NET = {
   role: null, peer: null, conn: null, status: '', code: '', joinCode: '',
   remote: null, localCtrl: null, acc: {}, events: [], sendT: 0, snapT: 0, tilesVer: -1, ping: 0, pingT: 0,
-  busy: false, rematchAsked: false,
+  busy: false, rematchAsked: false, lastRx: 0, joinTimer: null, hint: '', laggy: false,
 };
 function netActive() { return !!(NET.conn && NET.conn.open); }
-function loadPeerJS(cb) {
+function loadPeerJS(cb, i = 0) {
   if (window.Peer) return cb();
+  if (i >= PEERJS_URLS.length) { NET.status = 'Could not load the online module. Check your internet connection.'; NET.busy = false; return; }
   NET.status = 'Loading online module...';
   const s = document.createElement('script');
-  s.src = PEERJS_URL;
-  s.onload = () => cb();
-  s.onerror = () => { NET.status = 'Could not load PeerJS. Check your internet connection.'; NET.busy = false; };
+  s.src = PEERJS_URLS[i];
+  s.onload = () => window.Peer ? cb() : loadPeerJS(cb, i + 1);
+  s.onerror = () => loadPeerJS(cb, i + 1);
   document.head.appendChild(s);
 }
 function makeCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+const NET_ERRORS = {
+  'network': 'Could not reach the matchmaking server. Check your internet and try again.',
+  'server-error': 'The matchmaking server is busy. Try again in a moment.',
+  'socket-error': 'Lost the matchmaking server. Try again.',
+  'socket-closed': 'Lost the matchmaking server. Try again.',
+  'browser-incompatible': 'This browser cannot play online. Try Chrome, Edge, Safari or Firefox.',
+  'webrtc': 'Your connections could not meet. Try again (or one of you switch network).',
+};
 function netClose(silent) {
+  clearTimeout(NET.joinTimer); NET.joinTimer = null;
   try { if (NET.conn) { if (!silent && NET.conn.open) NET.conn.send({ t: 'bye' }); NET.conn.close(); } } catch (e) { }
   try { if (NET.peer) NET.peer.destroy(); } catch (e) { }
-  NET.conn = null; NET.peer = null; NET.role = null; NET.busy = false; NET.code = ''; NET.events = [];
+  NET.conn = null; NET.peer = null; NET.role = null; NET.busy = false; NET.code = ''; NET.events = []; NET.laggy = false; NET.lastRx = 0;
   G.net = null;
 }
 function netHost() {
   netClose(true);
-  NET.role = 'host'; NET.busy = true;
-  loadPeerJS(() => {
+  NET.role = 'host'; NET.busy = true; NET.hint = '';
+  loadPeerJS(() => loadTurn(() => {
     const tryOpen = () => {
       NET.code = makeCode();
       NET.status = 'Connecting to the matchmaking server...';
-      const peer = new Peer('rndfight-' + NET.code, { debug: 0 });
+      const peer = new Peer('rndfight-' + NET.code, peerOpts(false));
       NET.peer = peer;
-      peer.on('open', () => { NET.status = 'Waiting for your friend to join...'; });
+      peer.on('open', () => { NET.status = 'Waiting for your friend to join...'; NET.busy = false; });
       peer.on('connection', c => {
         if (NET.conn && NET.conn.open) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); }); return; }
+        // a friend retrying (e.g. through the relay) replaces the earlier half-open attempt
+        if (NET.conn && !NET.conn.open) { try { NET.conn.close(); } catch (e) { } }
+        NET.status = 'Your friend is connecting...';
         setupConn(c);
       });
       peer.on('error', e => {
         if (e.type === 'unavailable-id') { peer.destroy(); tryOpen(); return; }
-        NET.status = 'Network error: ' + e.type; NET.busy = false;
+        if (netActive()) return; // the game itself is still fine
+        if (e.type === 'peer-unavailable' || e.type === 'webrtc') return; // a friend's failed attempt: keep waiting
+        NET.status = NET_ERRORS[e.type] || 'Network error: ' + e.type; NET.busy = false;
       });
-      peer.on('disconnected', () => { if (!NET.conn) NET.status = 'Lost connection to the server.'; });
+      // the matchmaking server drops idle hosts: quietly reconnect so the code keeps working
+      peer.on('disconnected', () => { if (NET.peer === peer && !peer.destroyed) { try { peer.reconnect(); } catch (e) { } } });
     };
     tryOpen();
-  });
+  }));
 }
-function netJoin(code) {
-  code = (code || '').toUpperCase().trim();
+function netJoin(code, relayOnly, attempt = 1) {
+  code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 5) { NET.status = 'Type the 5-letter code from your friend.'; return; }
   netClose(true);
-  NET.role = 'client'; NET.busy = true; NET.status = 'Connecting...';
-  loadPeerJS(() => {
-    const peer = new Peer({ debug: 0 });
+  NET.role = 'client'; NET.busy = true; NET.hint = '';
+  NET.status = relayOnly ? 'Trying again through the relay server...' : attempt > 1 ? 'Trying again...' : 'Connecting...';
+  loadPeerJS(() => loadTurn(() => {
+    const peer = new Peer(peerOpts(relayOnly));
     NET.peer = peer;
     peer.on('open', () => {
-      NET.status = 'Joining game ' + code + '...';
-      setupConn(peer.connect('rndfight-' + code, { reliable: true }));
+      NET.status = (relayOnly ? 'Joining through the relay: ' : 'Joining game ') + code + (attempt > 1 ? ' (try ' + attempt + ')' : '') + '...';
+      setupConn(peer.connect('rndfight-' + code, { reliable: true, serialization: 'json' }));
+      // if the direct route never opens, retry through a relay server, then give up with a helpful message
+      NET.joinTimer = setTimeout(() => {
+        if (netActive() || NET.role !== 'client') return;
+        if (attempt < 2) netJoin(code, hasRelay(), attempt + 1);
+        else joinFailed();
+      }, attempt > 1 ? 18000 : 12000);
     });
     peer.on('error', e => {
-      NET.status = e.type === 'peer-unavailable' ? `No game found with code ${code}.` : 'Network error: ' + e.type;
-      NET.busy = false;
+      if (netActive()) return;
+      clearTimeout(NET.joinTimer);
+      if (e.type === 'peer-unavailable') { NET.status = 'No game found with code ' + code + '.'; NET.hint = 'Ask your friend for the code on their HOST screen (it changes every time they press HOST).'; NET.busy = false; return; }
+      if (e.type === 'webrtc') { if (attempt < 2) netJoin(code, hasRelay(), attempt + 1); else joinFailed(); return; }
+      NET.status = NET_ERRORS[e.type] || 'Network error: ' + e.type; NET.busy = false;
     });
-  });
+  }));
+}
+function joinFailed() {
+  netClose(true);
+  NET.status = 'Could not connect to your friend.';
+  NET.hint = hasRelay() ? 'Check the code, make sure your friend is still on the HOST screen, and try again.'
+    : 'Your networks block a direct link. Try: same wifi for both, a phone hotspot, or swap who hosts.';
 }
 function setupConn(c) {
   NET.conn = c;
   c.on('open', () => {
-    NET.status = 'Connected!'; NET.busy = false;
+    if (NET.conn !== c) return;
+    clearTimeout(NET.joinTimer); NET.joinTimer = null;
+    NET.status = 'Connected!'; NET.busy = false; NET.hint = ''; NET.lastRx = performance.now();
     NET.remoteProf = null;
     try { c.send({ t: 'prof', p: { name: PROFILE.name, color: PROFILE.color, hat: PROFILE.hat, pat: PROFILE.pat } }); } catch (e) { }
     if (NET.role === 'host') hostStartOnline();
   });
-  c.on('data', onNetData);
-  c.on('close', () => netLost('Your opponent left the game.'));
-  c.on('error', () => netLost('Connection error.'));
+  c.on('data', m => { if (NET.conn === c) { NET.lastRx = performance.now(); onNetData(m); } });
+  c.on('close', () => { if (NET.conn === c) netLost('Your opponent left the game.'); });
+  c.on('error', () => { if (NET.conn === c) netLost('Connection error.'); });
+}
+// nothing heard for a while = the other side is gone (closed tab, lost wifi...)
+function netWatchdog() {
+  if (!netActive() || !G.net) return;
+  if (!NET.lastRx) NET.lastRx = performance.now();
+  const quiet = performance.now() - NET.lastRx;
+  NET.laggy = quiet > 1500;
+  if (quiet > 12000) netLost('Lost connection to your opponent.');
 }
 function netLost(msg) {
   if (!NET.conn && !G.net) return;
@@ -114,6 +178,7 @@ function snapshot(includeTiles) {
     win: G.winner ? G.winner.i : -1,
     feed: G.feed.map(f => [f.text, f.color, r1(f.t)]),
     lucky: G.lucky.map(b => [Math.round(b.x), Math.round(b.y), b.dia ? 1 : 0, b.rb ? 1 : 0]),
+    mobs: G.mobs.map(m => [m.id, MOB_KINDS.indexOf(m.kind), r1(m.x), r1(m.y), Math.ceil(m.hp), m.maxHp, m.face, m.grounded ? 1 : 0, m.hitFlash > 0 ? 1 : 0, m.ownerCol || 0]),
     ev: NET.events,
     p: G.players.map(p => ({
       x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.facing, hp: r1(p.hp), lv: p.lives, ml: p.maxLives,
@@ -130,6 +195,7 @@ function snapshot(includeTiles) {
   return s;
 }
 function hostNetTick(dt) {
+  netWatchdog();
   NET.snapT -= dt;
   if (NET.snapT <= 0) {
     NET.snapT = 1 / 30;
@@ -143,6 +209,7 @@ function hostNetTick(dt) {
 
 // ---------- guest side ----------
 function clientStep(dt, ev) {
+  netWatchdog();
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
   G.time += dt;
   // read & send local input
@@ -174,6 +241,7 @@ function clientStep(dt, ev) {
   }
   for (let i = 0; i < G.objs.length; i++) { const o = G.objs[i]; if (!o.dead && o.update(dt) === false) o.dead = true; }
   G.objs = G.objs.filter(o => !o.dead);
+  clientMobs(dt);
   for (const b of G.lucky) { b.born = Math.min(1, b.born + dt * 2.2); b.bob += dt * 3; }
   updateParts(dt); spawnAmbient(dt);
   G.flash = Math.max(0, G.flash - dt * 2.5);
@@ -193,6 +261,15 @@ function applySnapshot(s) {
     if (o) { o.x = x; o.y = y; o.dia = !!d; o.rb = !!r; return o; }
     return { x, y, vy: 0, born: 0, bob: rand(TAU), opened: false, fullT: 0, dia: !!d, rb: !!r };
   });
+  if (s.mobs) {
+    const old = G.mobs;
+    G.mobs = s.mobs.map(([id, k, x, y, hp, mhp, f, gr, hf, oc]) => {
+      const kind = MOB_KINDS[k] || 'zombie';
+      const m = old.find(o => o.id === id) || { id, kind, isMob: true, x, y, r: MOBS[kind].r, step: rand(TAU), effects: {}, hitFlash: 0 };
+      m.tx = x; m.ty = y; m.hp = hp; m.maxHp = mhp; m.face = f; m.grounded = !!gr; if (hf) m.hitFlash = 0.15; m.ownerCol = oc || null;
+      return m;
+    });
+  }
   if (s.tiles) {
     for (let i = 0; i < s.tiles.length; i++) world.tiles[i] = s.tiles.charCodeAt(i) - 48;
     world.dirty = true; world.navVer = (world.navVer || 0) + 1;
@@ -247,6 +324,9 @@ function applyEvent(e) {
     case 'eff': if (p && EFFECTS[e.n]) floatText(p.x, p.y - p.r - 26, EFFECTS[e.n].name, EFFECTS[e.n].bad ? '#ff8a8a' : '#8affb0', 15, { vy: -60, life: 1.1 }); break;
     case 'ko': if (p) { p.x = e.x; p.y = e.y; koFx(p, !!e.fell); } break;
     case 'lucky': { const def = ITEMS[e.id]; if (p && def) { luckyFx(e.x, e.y, def, !!e.d, !!e.r); toast(p, def.id, (e.r ? 'MYTHIC ' : e.d ? 'DIAMOND ' : '') + def.name, e.r ? '#ff6af0' : e.d ? '#6af0ff' : RARITY[def.rarity].color); } break; }
+    case 'levent': eventFx(e.k, e.x, e.y, p ? p.name : ''); break;
+    case 'mobdie': if (MOBS[e.k]) { sfx('pop'); burst(e.x, e.y, 22, { speed: [100, 380], life: [0.4, 0.9], size: [3, 7], color: [MOBS[e.k].col, '#ffffff'], grav: 800 }); } break;
+    case 'marrow': sfx('whip'); mobArrow({ x: e.x, y: e.y }, e.x, e.y, e.vx, e.vy); break;
     case 'lspawn': luckySpawnFx(e.x, e.y, !!e.d, !!e.r); break;
     case 'jump': if (p) { p.sqx = 0.7; p.sqy = 1.35; sfx(e.d ? 'djump' : 'jump'); } break;
     case 'flash': G.flash = e.a; G.flashColor = e.c; break;

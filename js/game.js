@@ -90,6 +90,7 @@ function updateLucky(dt) {
   }
 }
 function openLucky(b, p) {
+  if (typeof tryLuckyEvent === 'function' && tryLuckyEvent(b, p)) return;
   const def = b.rb ? pick(ITEM_LIST.filter(d => d.rarity === 'M')) : b.dia ? randomDiamondItem() : randomItem();
   p.give(def, true, b.dia); p.stats.lucky++;
   toast(p, def.id, (b.rb ? 'MYTHIC ' : b.dia ? 'DIAMOND ' : '') + def.name, b.rb ? '#ff6af0' : b.dia ? '#6af0ff' : RARITY[def.rarity].color);
@@ -205,7 +206,7 @@ function drawLucky(ctx, b) {
 
 // ---------- match setup ----------
 function resetWorldState() {
-  G.objs = []; G.lucky = []; G.feed = []; parts.length = 0;
+  G.objs = []; G.lucky = []; G.feed = []; G.mobs = []; parts.length = 0;
   G.shake = 0; G.hitstop = 0; G.flash = 0; G.slowmo = 1; G.tsFx = 0; G.overT = 0; G.winner = null;
   G.time = 0; G.matchTime = 0; G.luckyT = 1.2;
 }
@@ -274,6 +275,7 @@ function stepGame(dt, ev) {
   for (const p of G.players) p.update(dt);
   for (let i = 0; i < G.objs.length; i++) { const o = G.objs[i]; if (!o.dead && o.update(dt) === false) o.dead = true; }
   G.objs = G.objs.filter(o => !o.dead);
+  if (typeof updateMobs === 'function') updateMobs(dt);
   if (G.countdown <= 0) updateLucky(dt);
   updateWorld(dt);
   updateParts(dt);
@@ -348,6 +350,7 @@ function drawWorld() {
   ctx.globalAlpha = 0.28; ctx.drawImage(world.shadow, 7, 9); ctx.globalAlpha = 1;
   ctx.drawImage(world.canvas, 0, 0);
   for (const o of G.objs) if (o.layer === 0 && o.draw) o.draw(ctx);
+  if (typeof drawMobs === 'function') drawMobs(ctx);
   for (const b of G.lucky) drawLucky(ctx, b);
   for (const p of G.players) p.draw(ctx);
   for (const o of G.objs) if (o.layer !== 0 && o.draw) o.draw(ctx);
@@ -522,7 +525,7 @@ function drawHUD() {
   // lucky block count
   ctx.font = F(13); ctx.fillStyle = '#ffd24a';
   ctx.fillText(`? × ${G.lucky.length}`, W / 2, 82);
-  if (G.net) { ctx.font = F(12); ctx.fillStyle = NET.ping < 120 ? '#7aff8a' : '#ffb04a'; ctx.fillText('ONLINE  ' + (NET.ping ? NET.ping + ' ms' : ''), W / 2, 98); }
+  if (G.net) { ctx.font = F(12); ctx.fillStyle = NET.ping < 120 ? '#7aff8a' : '#ffb04a'; ctx.fillText(NET.laggy ? 'ONLINE  ·  connection hiccup...' : 'ONLINE  ' + (NET.ping ? NET.ping + ' ms' : ''), W / 2, 98); }
   // feed
   let fy = 106;
   for (const f of G.feed) {
@@ -868,6 +871,7 @@ function screenOnline(ev) {
     ctx.font = F(19); ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9a0';
     ctx.fillText(NET.status, W / 2, 556);
   }
+  if (NET.hint) { ctx.font = '14px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#c8d0e8'; ctx.fillText(NET.hint, W / 2, 582); }
   ctx.font = '13px Segoe UI, Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.5)';
   ctx.fillText('Both players use the solo controls (WASD/arrows, Space, F/J/Click). Needs internet. Works from the game files or a hosted site, not inside claude.ai.', W / 2, H - 14);
 }

@@ -1,0 +1,224 @@
+'use strict';
+// ============================================================
+//  WILD WEAPONS: 16 more items (5 with ★ specials)
+// ============================================================
+defItem('nunchucks', {
+  name: 'Nunchucks', rarity: 'C', cd: 0.45, desc: 'Infinite. Two lightning-fast hits (4 + 4).', ai: { t: 'melee', range: 70 },
+  use(p) {
+    burstFire(p, 2, 0.11, () => { p.swing = { t: 0, dur: 0.1, kind: 'sword' }; sfx('whip'); meleeHit(p, 70, 32, e => hurt(e, 4, p, p.facing * 380, -220, { melee: true })); });
+    return true;
+  },
+});
+defItem('beachball', {
+  name: 'Beach Ball', rarity: 'C', uses: 3, cd: 0.5, desc: 'A huge bouncy ball (3) that knocks enemies FAR.', ai: { t: 'shoot', range: 600, dy: 90 },
+  use(p) {
+    sfx('spring'); const h = p.handPos();
+    proj({ x: h.x, y: h.y - 6, vx: p.facing * 620, vy: -260, grav: 900, r: 18, owner: p, life: 3.5, hitPlats: true, bounces: 0,
+      onHit(e) { hurt(e, 3, this.owner, Math.sign(this.vx || 1) * 1000, -650); sfx('spring'); this.vx *= -0.6; this.vy = -500; },
+      onTile(tx, ty, nx) { if (++this.bounces > 6) { this.dead = true; sfx('pop'); return; } if (solidPx(nx, this.y)) this.vx = -this.vx * 0.85; else this.vy = -Math.abs(this.vy) * 0.8; },
+      draw(ctx) { drawIcon(ctx, 'beachball', this.x, this.y, 40, this.age * 6 * Math.sign(this.vx || 1)); } });
+    return true;
+  },
+});
+defItem('gluegun', {
+  name: 'Glue Gun', rarity: 'C', uses: 4, cd: 0.4, desc: 'Sticky glue (2) that slows the enemy a lot for 2.5s.', ai: { t: 'shoot', range: 600, dy: 60 },
+  use(p) {
+    sfx('slip'); const h = p.handPos();
+    proj({ x: h.x, y: h.y, vx: p.facing * 850, vy: -80, grav: 400, r: 8, owner: p, life: 1.2,
+      onHit(e) { hurt(e, 2, this.owner, Math.sign(this.vx) * 120, -60); addEffect(e, 'slow', 2.5); addEffect(e, 'slimed', 2.5); burst(this.x, this.y, 8, { speed: [60, 180], color: ['#ffffff', '#f0f0d8'], size: [3, 6], grav: 500 }); },
+      onTile() { this.dead = true; burst(this.x, this.y, 6, { speed: [40, 140], color: '#f0f0d8', size: [3, 5], grav: 500 }); },
+      draw(ctx) { ball(ctx, this.x, this.y, 7, '#ffffff', '#d8d8b8'); } });
+    return true;
+  },
+});
+defItem('tennis', {
+  name: 'Tennis Racket', rarity: 'C', cd: 0.5, desc: 'Infinite. A swing (5) that also hits enemy projectiles BACK at them!', ai: { t: 'melee', range: 80 },
+  use(p) {
+    p.swing = { t: 0, dur: 0.18, kind: 'sword' }; sfx('whoosh');
+    meleeHit(p, 80, 40, e => hurt(e, 5, p, p.facing * 600, -350, { melee: true }));
+    let n = 0;
+    for (const o of G.objs) if (o.isProj && !o.dead && o.owner !== p) { const dx = (o.x - p.x) * p.facing; if (dx > -20 && dx < 110 && Math.abs(o.y - p.y) < 70) { o.owner = p; o.vx = p.facing * Math.max(500, Math.abs(o.vx) * 1.3); o.vy = -Math.abs(o.vy) * 0.3; o.age = 0; o.hitList = []; n++; } }
+    if (n) { sfx('bonk'); floatText(p.x, p.y - p.r - 30, 'RETURNED!', '#c8ff4a', 20); }
+    return true;
+  },
+});
+defItem('coconut', {
+  name: 'Coconut', rarity: 'C', uses: 3, cd: 0.5, desc: 'A heavy coconut (9) that bonks enemies dizzy.', ai: { t: 'lob', range: 520, dy: 140 },
+  use(p) {
+    sfx('throw'); const h = p.handPos();
+    proj({ x: h.x, y: h.y - 6, vx: p.facing * 600, vy: -450, grav: 1300, r: 11, owner: p, life: 2.5, hitPlats: true,
+      onHit(e) { hurt(e, 9, this.owner, Math.sign(this.vx) * 380, -300); addEffect(e, 'stun', 0.5); sfx('bonk'); floatText(e.x, e.y - e.r - 24, 'BONK!', '#c8964a', 22); },
+      onTile() { this.dead = true; sfx('bonk'); burst(this.x, this.y, 8, { type: 'square', speed: [80, 220], size: [3, 6], color: ['#6a4a2a', '#ffffff'], grav: 900 }); },
+      draw(ctx) { drawIcon(ctx, 'coconut', this.x, this.y, 26, this.age * 8); } });
+    return true;
+  },
+});
+defItem('airhorn', {
+  name: 'Air Horn', rarity: 'C', uses: 3, cd: 0.6, desc: 'HONK! A blast of sound that pushes enemies in front of you far away (2).', ai: { t: 'melee', range: 200 },
+  use(p) {
+    sfx('buzz'); sfx('whoosh'); shake(5);
+    for (let k = 0; k < 3; k++) P({ type: 'ring', x: p.x + p.facing * (30 + k * 30), y: p.y, size: 10 + k * 8, grow: 90, lw: 5, life: 0.3, color: '#ffffff', glow: true });
+    floatText(p.x + p.facing * 40, p.y - p.r - 20, 'HONK!', '#ffe14a', 24);
+    for (const e of foes(p)) { const dx = (e.x - p.x) * p.facing; if (dx > 0 && dx < 220 && Math.abs(e.y - p.y) < 90) hurt(e, 2, p, p.facing * 1200, -450); }
+    if (G.mobs) for (const m of G.mobs) { const dx = (m.x - p.x) * p.facing; if (mobHostileTo(m, p) && dx > 0 && dx < 220 && Math.abs(m.y - p.y) < 90) mobHurt(m, 2, p, p.facing * 1200, -450); }
+    return true;
+  },
+});
+defItem('chainsaw', {
+  name: 'Chainsaw', rarity: 'R', uses: 2, cd: 0.6, desc: 'VRRRM! Shred everything in front of you for 1 second (many hits + bleed).', ai: { t: 'melee', range: 80 },
+  use(p) {
+    sfx('buzz'); p.channel = 1;
+    burstFire(p, 10, 0.1, () => { p.channel = Math.max(p.channel, 0.05); p.recoil = 0.05; meleeHit(p, 78, 34, e => { hurt(e, 2, p, p.facing * 160, -80, { melee: true }); addEffect(e, 'bleed', 1.5, { src: p }); }); const h = p.handPos(); burst(h.x + p.facing * 20, h.y, 3, { type: 'spark', speed: [100, 300], color: ['#ffe08a', '#ffffff'], glow: true }); });
+    return true;
+  },
+});
+defItem('doublebarrel', {
+  name: 'Double Barrel', rarity: 'R', uses: 4, cd: 0.7, desc: 'A wide blast of 8 pellets (2.5 each). Up close it hurts a LOT.', ai: { t: 'shoot', range: 320, dy: 70 },
+  use(p) {
+    sfx('boom'); shake(5); muzzle(p, '#ffd27a', 40); p.vx -= p.facing * 220;
+    for (let k = 0; k < 8; k++) aimShot(p, 1150, 0.22, { r: 4, life: 0.32, onHit(e) { hurt(e, 2.5, this.owner, Math.sign(this.vx) * 260, -120); }, onTile() { this.dead = true; }, draw(ctx) { ball(ctx, this.x, this.y, 3, '#ffffff', '#ffb02a'); } });
+    return true;
+  },
+  alt: {
+    name: 'Both Barrels', cd: 6, desc: '16 pellets at once - you fly back from the kick!', ai: { t: 'shoot', range: 300, dy: 120 },
+    use(p) { sfx('boom'); sfx('boom'); shake(12); muzzle(p, '#ffd27a', 60); const v = aimVec(p); p.vx -= v.x * 900; p.vy -= v.y * 500 + 200; p.onGround = false;
+      for (let k = 0; k < 16; k++) aimShot(p, 1200, 0.3, { r: 4, life: 0.32, onHit(e) { hurt(e, 2.5, this.owner, Math.sign(this.vx) * 320, -150); }, onTile() { this.dead = true; }, draw(ctx) { ball(ctx, this.x, this.y, 3, '#ffffff', '#ffb02a'); } });
+      return true; },
+  },
+});
+defItem('frostbow', {
+  name: 'Frost Bow', rarity: 'R', uses: 4, cd: 0.6, desc: 'Ice arrows (7) that FREEZE the enemy for 1 second.', ai: { t: 'shoot', range: 850, dy: 60 },
+  use(p) {
+    sfx('whip'); sfx('freeze'); const h = p.handPos();
+    proj({ x: h.x, y: h.y, vx: p.facing * 1050, vy: -60, grav: 300, r: 6, owner: p, life: 1.4,
+      onHit(e) { hurt(e, 7, this.owner, Math.sign(this.vx) * 250, -120); addEffect(e, 'frozen', 1); },
+      trail() { P({ type: 'star', x: this.x, y: this.y, vx: 0, vy: 0, life: 0.25, size: 2.5, color: '#bff0ff', glow: true }); },
+      draw(ctx) { ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(Math.atan2(this.vy, this.vx)); ctx.fillStyle = '#c8ccd6'; ctx.fillRect(-18, -1.5, 18, 3); ctx.fillStyle = '#9ae8ff'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-2, -5); ctx.lineTo(-2, 5); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(-22, -3, 6, 6); ctx.restore(); } });
+    return true;
+  },
+});
+defItem('balllightning', {
+  name: 'Ball Lightning', rarity: 'R', uses: 3, cd: 0.8, desc: 'A slow ball of lightning that zaps every enemy near it (3 each zap).', ai: { t: 'shoot', range: 600, dy: 120 },
+  use(p) {
+    sfx('zap'); const h = p.handPos();
+    proj({ x: h.x, y: h.y, vx: p.facing * 260, vy: 0, r: 12, owner: p, life: 2.6, pierce: true, hitTiles: false, zap: 0,
+      preUpdate(dt) { this.zap -= dt; if (this.zap <= 0) { this.zap = 0.3; const o = this.owner; for (const e of foes(o)) if (dist(e.x, e.y, this.x, this.y) < 150) { hurt(e, 3, o, Math.sign(e.x - this.x) * 120, -80); const b = boltPts(this.x, this.y, e.x, e.y, 6, 12); fxObj(0.15, function (ctx) { drawBolt(ctx, b, this.t / this.t0); }); sfx('zap'); } } },
+      onHit() { },
+      draw(ctx) { glow(ctx, this.x, this.y, 40, '#9ae8ff', 0.9); ball(ctx, this.x, this.y, 10, '#ffffff', '#4a9aff'); if (Math.random() < 0.6) { const b = boltPts(this.x, this.y, this.x + rand(-30, 30), this.y + rand(-30, 30), 4, 6); drawBolt(ctx, b, 0.7); } } });
+    return true;
+  },
+});
+defItem('spikeball', {
+  name: 'Spike Ball', rarity: 'R', uses: 2, cd: 0.7, desc: 'A spiked ball rolls along the ground through enemies (10 + bleed).', ai: { t: 'shoot', range: 700, dy: 50 },
+  use(p) {
+    sfx('throw'); const h = p.handPos();
+    addObj({ x: h.x, y: h.y, vx: p.facing * 560, vy: 0, r: 15, owner: p, t: 4, rot: 0, layer: 1, hits: new Map(),
+      update(dt) {
+        this.t -= dt; this.rot += this.vx * dt * 0.06; tickHits(this.hits, dt);
+        rollerStep(this, dt, true);
+        for (const e of foes(this.owner)) if (!this.hits.has(e) && dist(e.x, e.y, this.x, this.y) < e.r + this.r) { this.hits.set(e, 0.6); hurt(e, 10, this.owner, Math.sign(this.vx) * 500, -420); addEffect(e, 'bleed', 2, { src: this.owner }); }
+        if (G.mobs) for (const m of G.mobs) if (!this.hits.has(m) && mobHostileTo(m, this.owner) && dist(m.x, m.y, this.x, this.y) < m.r + this.r) { this.hits.set(m, 0.6); mobHurt(m, 10, this.owner, Math.sign(this.vx) * 500, -420); }
+        return this.t > 0 && this.y < WORLD_H + 100;
+      },
+      draw(ctx) { drawIcon(ctx, 'spikeball', this.x, this.y, 40, this.rot); } });
+    return true;
+  },
+});
+defItem('warhorn', {
+  name: 'War Horn', rarity: 'R', uses: 1, desc: 'Blow the war horn: Rage + Shield for 4 seconds.', ai: { t: 'buff', eff: 'rage', range: 450 },
+  use(p) { sfx('buzz'); sfx('power'); addEffect(p, 'rage', 4); addEffect(p, 'shield', 4); floatText(p.x, p.y - p.r - 36, 'WAAAGH!', '#ff6a3a', 28); P({ type: 'ring', x: p.x, y: p.y, size: 10, grow: 150, lw: 7, life: 0.45, color: '#ff6a3a', glow: true }); return true; },
+});
+defItem('voidbow', {
+  name: 'Void Bow', rarity: 'E', uses: 3, cd: 0.6, desc: 'A void arrow (9). Where it lands, YOU teleport there!', ai: { t: 'shoot', range: 800, dy: 80 },
+  use(p) {
+    sfx('whip'); sfx('tele'); const h = p.handPos();
+    const port = (x, y, o) => { if (o.dead) return; burst(o.x, o.y, 16, { type: 'star', speed: [60, 220], color: ['#c86bff', '#2a0a4a'], glow: true }); o.x = x; o.y = y - o.r - 4; o.vx = 0; o.vy = 0; safePlace(o); burst(o.x, o.y, 16, { type: 'star', speed: [60, 220], color: ['#c86bff', '#ffffff'], glow: true }); sfx('tele'); };
+    proj({ x: h.x, y: h.y, vx: p.facing * 1000, vy: -120, grav: 600, r: 6, owner: p, life: 1.6, hitPlats: true,
+      onHit(e) { hurt(e, 9, this.owner, Math.sign(this.vx) * 300, -200); port(this.x - Math.sign(this.vx) * 40, this.y, this.owner); },
+      onTile() { this.dead = true; port(this.x - Math.sign(this.vx) * 10, this.y, this.owner); },
+      trail() { P({ x: this.x, y: this.y, vx: 0, vy: 0, life: 0.3, size: 4, color: pick(['#c86bff', '#4a1a8a']), glow: true }); },
+      draw(ctx) { glow(ctx, this.x, this.y, 18, '#c86bff', 0.8); ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(Math.atan2(this.vy, this.vx)); ctx.fillStyle = '#2a0a4a'; ctx.fillRect(-18, -1.5, 18, 3); ctx.fillStyle = '#c86bff'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-2, -5); ctx.lineTo(-2, 5); ctx.fill(); ctx.restore(); } });
+    return true;
+  },
+  alt: {
+    name: 'Void Rain', cd: 6, desc: '7 void arrows rain onto the enemy (6 each).', ai: { t: 'auto', range: 1000 },
+    use(p) {
+      const e = nearestFoe(p, 1300); if (!e) return false; sfx('tele'); const cx = e.x, cy = e.y;
+      burstFire(p, 7, 0.08, () => proj({ x: cx + rand(-110, 110), y: cy - 520, vx: rand(-30, 30), vy: 1150, r: 6, owner: p, life: 1.2, hitPlats: true, noAim: true,
+        onHit(o) { hurt(o, 6, this.owner, rand(-150, 150), -150); }, onTile() { this.dead = true; burst(this.x, this.y, 6, { type: 'star', speed: [60, 160], color: '#c86bff', glow: true }); },
+        draw(ctx) { glow(ctx, this.x, this.y, 16, '#c86bff', 0.8); ctx.fillStyle = '#c86bff'; ctx.fillRect(this.x - 1.5, this.y - 18, 3, 18); } }));
+      return true;
+    },
+  },
+});
+defItem('sandstorm', {
+  name: 'Sandstorm Jar', rarity: 'E', uses: 2, cd: 0.8, desc: 'Release a sandstorm that chases the enemy for 4s (slows + 2 per tick).', ai: { t: 'auto', range: 800 },
+  use(p) {
+    sfx('whoosh'); const h = p.handPos();
+    addObj({ x: h.x, y: h.y, owner: p, t: 4, tick: 0, layer: 2,
+      update(dt) {
+        this.t -= dt; this.tick -= dt; const e = nearestFoe(this.owner, 1500);
+        if (e) { this.x = approach(this.x, e.x, 210 * dt); this.y = approach(this.y, e.y, 160 * dt); }
+        if (this.tick <= 0) { this.tick = 0.4; for (const o of foes(this.owner)) if (dist(o.x, o.y, this.x, this.y) < 110) { hurt(o, 2, this.owner, rand(-200, 200), -150, { dot: true }); addEffect(o, 'slow', 0.6); } }
+        for (let k = 0; k < 3; k++) { const a = rand(TAU), r = rand(20, 100); P({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r * 0.7, vx: -Math.sin(a) * 260, vy: Math.cos(a) * 120 - 30, life: 0.4, size: rand(2, 4), color: pick(['#e8c890', '#c8a060', '#f0d8a8']), alpha: 0.8 }); }
+        return this.t > 0;
+      },
+      draw(ctx) { glow(ctx, this.x, this.y, 120, '#d8b070', 0.35 * Math.min(1, this.t)); } });
+    return true;
+  },
+  alt: {
+    name: 'Dust Devil', cd: 6, desc: 'A spinning dust devil lifts every enemy near you into the air (6).', ai: { t: 'auto', range: 230 },
+    use(p) { sfx('whoosh'); burst(p.x, p.y, 40, { speed: [200, 500], color: ['#e8c890', '#c8a060'], size: [2, 5] }); for (const e of foes(p)) if (dist(e.x, e.y, p.x, p.y) < 240) { hurt(e, 6, p, Math.sign(e.x - p.x || 1) * 300, -1100); addEffect(e, 'slow', 2); } return true; },
+  },
+});
+defItem('cryocannon', {
+  name: 'Cryo Cannon', rarity: 'E', uses: 2, cd: 0.9, desc: 'A big ice ball: explodes (12) and freezes everyone in the blast.', ai: { t: 'shoot', range: 700, dy: 80 },
+  use(p) {
+    sfx('freeze'); sfx('shoot'); const h = p.handPos();
+    const blow = (x, y, o) => { sfx('freeze'); shake(8); P({ type: 'ring', x, y, size: 10, grow: 130, lw: 8, life: 0.4, color: '#bff0ff', glow: true, important: true }); burst(x, y, 30, { type: 'square', speed: [150, 450], size: [3, 7], color: ['#ffffff', '#bff0ff', '#6ad8ff'], drag: 2 }); for (const e of foes(o)) if (dist(e.x, e.y, x, y) < 130 + e.r) { hurt(e, 12, o, Math.sign(e.x - x || 1) * 300, -300); addEffect(e, 'frozen', 1.4); } if (G.mobs) blastMobs(x, y, 130, 12, o); };
+    proj({ x: h.x, y: h.y, vx: p.facing * 750, vy: -100, grav: 400, r: 13, owner: p, life: 1.6,
+      onHit() { blow(this.x, this.y, this.owner); }, onTile() { this.dead = true; blow(this.x, this.y, this.owner); },
+      trail() { P({ type: 'star', x: this.x, y: this.y, vx: 0, vy: 0, life: 0.3, size: 3, color: '#bff0ff', glow: true }); },
+      draw(ctx) { glow(ctx, this.x, this.y, 30, '#6ad8ff', 0.8); ball(ctx, this.x, this.y, 12, '#ffffff', '#4ab8e8'); } });
+    return true;
+  },
+  alt: {
+    name: 'Deep Freeze', cd: 7, desc: 'Everything around you freezes solid for 1.8s (8).', ai: { t: 'auto', range: 220 },
+    use(p) { sfx('freeze'); shake(10); G.flash = 0.2; G.flashColor = '#d8f8ff'; P({ type: 'ring', x: p.x, y: p.y, size: 20, grow: 230, lw: 10, life: 0.5, color: '#bff0ff', glow: true, important: true }); burst(p.x, p.y, 40, { type: 'star', speed: [150, 450], color: ['#ffffff', '#bff0ff'], glow: true }); for (const e of foes(p)) if (dist(e.x, e.y, p.x, p.y) < 240) { hurt(e, 8, p, 0, -100); addEffect(e, 'frozen', 1.8); } if (G.mobs) blastMobs(p.x, p.y, 240, 8, p); return true; },
+  },
+});
+defItem('dragonegg', {
+  name: 'Dragon Egg', rarity: 'L', uses: 1, desc: 'Hatch a baby dragon that flies with you for 14s and shoots fireballs at the enemy.', ai: { t: 'auto', range: 800 },
+  use(p) {
+    sfx('pop'); sfx('power'); floatText(p.x, p.y - p.r - 40, 'IT HATCHED!', '#ff8a3a', 26);
+    burst(p.x, p.y - 30, 18, { type: 'square', speed: [80, 260], size: [3, 6], color: ['#f0e8d0', '#8ad84a'], grav: 900 });
+    addObj({ owner: p, x: p.x, y: p.y - 60, t: 14, tick: 1, layer: 2, face: 1,
+      update(dt) {
+        const o = this.owner; if (o.dead) return false; this.t -= dt; this.tick -= dt;
+        const tx = o.x + o.facing * 50 + Math.sin(G.time * 2) * 26, ty = o.y - 95 + Math.sin(G.time * 3.3) * 14;
+        this.x += (tx - this.x) * Math.min(1, dt * 4); this.y += (ty - this.y) * Math.min(1, dt * 4);
+        const e = nearestFoe(o, 750); if (e) this.face = Math.sign(e.x - this.x) || 1; else this.face = o.facing;
+        if (this.tick <= 0 && e) {
+          this.tick = 0.9; sfx('shoot'); const a = Math.atan2(e.y - this.y, e.x - this.x);
+          proj({ x: this.x + Math.cos(a) * 20, y: this.y + Math.sin(a) * 20, vx: Math.cos(a) * 700, vy: Math.sin(a) * 700, r: 9, owner: o, life: 1.2, noAim: true,
+            onHit() { explode(this.x, this.y, 55, 6, this.owner, { destroy: false }); }, onTile() { this.dead = true; explode(this.x, this.y, 55, 6, this.owner, { destroy: false }); },
+            trail() { P({ x: this.x, y: this.y, vx: 0, vy: 0, life: 0.2, size: 5, color: pick(['#ffdd55', '#ff6a1a']), glow: true }); },
+            draw(ctx) { glow(ctx, this.x, this.y, 20, '#ff6a1a', 0.9); ball(ctx, this.x, this.y, 7, '#ffdd55', '#ff4a1a'); } });
+        }
+        return this.t > 0;
+      },
+      draw(ctx) { ctx.globalAlpha = Math.min(1, this.t); drawIcon(ctx, 'babydragon', this.x, this.y, 52, Math.sin(G.time * 5) * 0.08, this.face); ctx.globalAlpha = 1; } });
+    return true;
+  },
+  alt: {
+    name: 'Dragon Roar', cd: 6, desc: 'Hatch it with a ROAR: a fire wave around you (14 + burn).', ai: { t: 'auto', range: 220 },
+    use(p) { sfx('boom'); sfx('buzz'); shake(12); burst(p.x, p.y, 40, { speed: [200, 600], life: [0.3, 0.7], size: [5, 10], color: ['#fff07a', '#ffb02a', '#ff3a0a'], glow: true }); P({ type: 'ring', x: p.x, y: p.y, size: 10, grow: 220, lw: 10, life: 0.4, color: '#ff8a3a', glow: true, important: true }); for (const e of foes(p)) if (dist(e.x, e.y, p.x, p.y) < 230) { hurt(e, 14, p, Math.sign(e.x - p.x || 1) * 750, -550); addEffect(e, 'burn', 3, { src: p }); } if (G.mobs) blastMobs(p.x, p.y, 230, 14, p); return true; },
+  },
+});
+Object.assign(HOLD, {
+  nunchucks: { rot: 0.3, s: 0.9, swing: Math.PI / 3 }, beachball: { s: 0.85 }, gluegun: { dx: 6, gun: 1 }, tennis: { rot: 0.4, s: 1.1, swing: Math.PI / 2 }, coconut: { s: 0.8 },
+  airhorn: { dx: 6, s: 0.9 }, chainsaw: { dx: 8, s: 1.15 }, doublebarrel: { dx: 8, s: 1.15, gun: 1 }, frostbow: { s: 1.1, gun: 1 }, balllightning: { s: 0.85 },
+  spikeball: { s: 0.85 }, warhorn: { s: 0.9 }, voidbow: { s: 1.1, gun: 1 }, sandstorm: { s: 0.85 }, cryocannon: { dx: 8, s: 1.15, gun: 1 }, dragonegg: { s: 0.85 },
+});
+// the new specials get the same longer cooldowns as the rest
+for (const d of ITEM_LIST) if (d.alt && !d.alt.cdScaled) { d.alt.cdScaled = true; d.alt.cd = Math.max(8, Math.round(d.alt.cd * 1.8)); }

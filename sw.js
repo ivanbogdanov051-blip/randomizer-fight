@@ -1,11 +1,11 @@
 // Offline support for the installed app.
 // Game files are served from the cache instantly and refreshed in the background,
 // so a new version shows up the next time the app is opened.
-const CACHE = 'randomizer-fight-v11';
+const CACHE = 'randomizer-fight-v12';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
-  'js/core.js', 'js/icons.js', 'js/icons-new.js', 'js/icons-more.js', 'js/icons-mythic.js', 'js/icons-extra.js', 'js/icons-arsenal.js', 'js/world.js', 'js/player.js',
-  'js/items.js', 'js/items-new.js', 'js/items-more.js', 'js/items-mythic.js', 'js/items-extra.js', 'js/items-arsenal.js', 'js/bot.js', 'js/net.js', 'js/game.js', 'js/custom.js', 'js/touch.js', 'js/app.js',
+  'js/core.js', 'js/icons.js', 'js/icons-new.js', 'js/icons-more.js', 'js/icons-mythic.js', 'js/icons-extra.js', 'js/icons-arsenal.js', 'js/icons-wild.js', 'js/world.js', 'js/player.js',
+  'js/items.js', 'js/items-new.js', 'js/items-more.js', 'js/items-mythic.js', 'js/items-extra.js', 'js/items-arsenal.js', 'js/items-wild.js', 'js/bot.js', 'js/net.js', 'js/game.js', 'js/events.js', 'js/custom.js', 'js/touch.js', 'js/app.js', 'js/peerjs.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png',
 ];
 self.addEventListener('install', e => {

@@ -39,6 +39,8 @@ function meleeHit(p, range, hgt, fn) {
     const dx = (e.x - p.x) * p.facing;
     if (dx > -e.r - 6 && dx < range + e.r && Math.abs(e.y - p.y) < hgt + e.r) { fn(e); n++; }
   }
+  // monsters from lucky events can be hit too
+  if (G.mobs && G.mobs.length) n += meleeMobs(p, range, hgt, m => { const h0 = m.hp; try { fn(m); } catch (e) { } if (m.hp === h0 && !m.dead) mobHurt(m, 6, p, p.facing * 400, -300); });
   return n > 0;
 }
 function addObj(o) { o.dead = false; if (o.layer === undefined) o.layer = 1; G.objs.push(o); return o; }
@@ -121,10 +123,17 @@ function proj(o) {
     }
     if (!this.dead) {
       if (this.trail) this.trail();
-      for (const e of G.players) {
+      const targets = G.mobs && G.mobs.length && G.net !== 'client' && !(this.owner && this.owner.isMob) ? G.players.concat(G.mobs.filter(m => !this.owner || !this.owner.stats || mobHostileTo(m, this.owner)).filter(m => m !== this.owner)) : G.players;
+      for (const e of targets) {
         if (e.dead || (e === this.owner && !this.hitOwner)) continue;
         if (this.hitList && this.hitList.includes(e)) continue;
         if (dist(this.x, this.y, e.x, e.y) < this.r + e.r) {
+          if (e.isMob) {
+            const h0 = e.hp; try { if (this.onHit) this.onHit(e); } catch (er) { }
+            if (e.hp === h0 && !e.dead) mobHurt(e, 5, this.owner && this.owner.stats ? this.owner : null, Math.sign(this.vx || 1) * 300, -200);
+            if (!this.pierce) { this.dead = true; break; }
+            (this.hitList || (this.hitList = [])).push(e); continue;
+          }
           if (hasEff(e, 'mirror') && e !== this.owner && this.reflect !== false) {
             this.owner = e; this.vx *= -1; this.vy = -Math.abs(this.vy) * 0.5; this.age = 0;
             burst(this.x, this.y, 10, { type: 'star', speed: [80, 220], color: '#ffffff', glow: true, life: [0.2, 0.4] }); sfx('shield');
@@ -176,6 +185,7 @@ function explode(x, y, rad, dmg, owner, o = {}) {
     }
     hurt(p, dmg * f, owner, nx * force * f, ny * force * f);
   }
+  if (G.mobs && G.mobs.length) blastMobs(x, y, rad, dmg, owner);
   for (const ob of G.objs.slice()) if (ob.onBlast && !ob.dead && ob.x !== undefined && dist(ob.x, ob.y, x, y) < rad + 20) ob.onBlast(owner);
 }
 

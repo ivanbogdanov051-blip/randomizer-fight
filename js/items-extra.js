@@ -14,6 +14,7 @@ function hitLine(p, ox, oy, vx, vy, range, width, fn) {
   let L = range;
   for (let d = 0; d < range; d += 8) if (solidPx(ox + vx * d, oy + vy * d)) { L = d; break; }
   for (const e of foes(p)) { const rx = e.x - ox, ry = e.y - oy, al = rx * vx + ry * vy, pe = Math.abs(rx * vy - ry * vx); if (al > -e.r && al < L + e.r && pe < e.r + width) fn(e); }
+  if (G.mobs && G.mobs.length) lineMobs(p, ox, oy, vx, vy, L, width, m => { const h0 = m.hp; try { fn(m); } catch (e) { } if (m.hp === h0 && !m.dead) mobHurt(m, 10, p); });
   return L;
 }
 function skyStrike(owner, x, warn, rad, dmg, opts = {}) {
