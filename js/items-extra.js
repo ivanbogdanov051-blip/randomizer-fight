@@ -388,6 +388,7 @@ defItem('solar', {
       addObj({
         owner: p, target: e, x: e.x, y: e.y - 260, t: 2.5, tick: 0, layer: 2,
         update(dt) {
+          if (this.target.fake) { const r = nearestFoe(this.owner, 2000); if (r) this.target = r; }
           const t = this.target; this.t -= dt; this.tick -= dt;
           if (!t.dead) { this.x = lerp(this.x, t.x, 1 - Math.exp(-3 * dt)); this.y = lerp(this.y, t.y - 240, 1 - Math.exp(-3 * dt)); }
           if (this.tick <= 0 && !t.dead && Math.abs(t.x - this.x) < 50) { this.tick = 0.25; hurt(t, 4, this.owner, 0, -60, { dot: true }); addEffect(t, 'burn', 1.5, { src: this.owner }); }

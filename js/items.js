@@ -31,7 +31,8 @@ function newInst(def) { return { def, uses: def.uses, cd: 0, data: def.init ? de
 
 // ---------- helpers ----------
 function foes(p) { return G.players.filter(o => o !== p && !o.dead); }
-function nearestFoe(p, maxD = 1e9) { let b = null, bd = maxD; for (const o of foes(p)) { const d = dist(p.x, p.y, o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
+// while a special is aimed, "the enemy" for sky strikes etc. is whatever you aim at
+function nearestFoe(p, maxD = 1e9) { if (AIM && AIM.tgt && AIM.p === p) return AIM.tgt; let b = null, bd = maxD; for (const o of foes(p)) { const d = dist(p.x, p.y, o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
 function meleeHit(p, range, hgt, fn) {
   let n = 0;
   for (const e of foes(p)) {
@@ -67,6 +68,16 @@ function onGroundNear(p) { const gy = groundBelow(p.x, p.y, 200); return p.onGro
 // ---------- aiming ----------
 // p.aimA is the aim angle (radians) when the player aims with the mouse / touch, otherwise null (= straight ahead)
 let AIM = null; // set while an item is being used with aim
+// the point (or enemy) an aimed special targets: first enemy near the aim line, else where the line hits a wall
+function aimTarget(p) {
+  const a = p.aimA, vx = Math.cos(a), vy = Math.sin(a);
+  let best = null, bd = 1e9;
+  for (const e of foes(p)) { const rx = e.x - p.x, ry = e.y - p.y, al = rx * vx + ry * vy, pe = Math.abs(rx * vy - ry * vx); if (al > 0 && al < 1400 && pe < e.r + 70 + al * 0.08 && al < bd) { bd = al; best = e; } }
+  if (best) return best;
+  let x = p.x, y = p.y;
+  for (let d = 16; d <= 900; d += 16) { const nx = p.x + vx * d, ny = p.y + vy * d; if (solidPx(nx, ny)) break; x = nx; y = ny; }
+  return { x, y, vx: 0, vy: 0, r: 18, fake: true, dead: false };
+}
 function aimOn(p) { return !!p && p.aimA !== null && p.aimA !== undefined; }
 function aimAng(p) { return aimOn(p) ? p.aimA : (p.facing > 0 ? 0 : Math.PI); }
 function aimVec(p) { const a = aimAng(p); return { x: Math.cos(a), y: Math.sin(a) }; }

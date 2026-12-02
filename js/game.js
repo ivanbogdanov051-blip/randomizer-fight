@@ -471,7 +471,7 @@ function drawCard(p, x0, y0) {
   let ly = y0 + chh + 16;
   ctx.font = F(15); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
   let label, col;
-  if (it) { label = it.def.name + (it.uses !== Infinity ? `  ·  ${it.uses} left` : '  ·  ∞'); col = RARITY[it.def.rarity].color; if (it.def.alt) label += it.altCd > 0 ? `  ·  ★ ${it.altCd.toFixed(1)}s` : `  ·  ★ ${it.def.alt.name} READY`; }
+  if (it) { label = it.def.name + (it.uses !== Infinity ? `  ·  ${it.uses} left` : '  ·  ∞'); col = RARITY[it.def.rarity].color; if (it.def.alt) label += it.altCd > 0 ? `  ·  ★ ${it.altCd.toFixed(1)}s` : `  ·  ★ ${it.def.alt.name} READY` + (it.uses !== Infinity ? ' (2 uses)' : ''); }
   else { label = 'Fists  ·  punch!'; col = '#bbbbbb'; }
   drawIcon(ctx, it ? it.def.id : 'fist', x0 + 20, ly, 20);
   ctx.font = F(15); ctx.textAlign = 'left'; ctx.strokeText(label, x0 + 34, ly); ctx.fillStyle = col; ctx.fillText(label, x0 + 34, ly);
@@ -733,7 +733,7 @@ function screenBook(ev) {
   if (bookTip) {
     const { d, x } = bookTip, ty = Math.min(bookTip.y + 4, H - 80);
     ctx.fillStyle = 'rgba(40,28,6,0.96)'; roundRect(ctx, x, ty, cw, 62, 10); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.font = F(14); ctx.fillStyle = '#ffd24a'; ctx.textAlign = 'left'; ctx.fillText('★ ' + d.alt.name + '  (' + d.alt.cd + 's cooldown)', x + 10, ty + 18);
+    ctx.font = F(14); ctx.fillStyle = '#ffd24a'; ctx.textAlign = 'left'; ctx.fillText('★ ' + d.alt.name + '  (' + d.alt.cd + 's cooldown' + (d.uses !== Infinity ? ', costs 2 uses' : '') + ')', x + 10, ty + 18);
     ctx.font = '12px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#fff6d8'; wrapText(d.alt.desc, x + 10, ty + 36, cw - 20, 14);
   }
   // scrollbar
@@ -783,7 +783,7 @@ function screenControls(ev) {
     '• Empty slot selected = punch with your fists.',
     '• Knock your opponent off the map or drain their HP to take a life.',
     '• The lower your HP, the further you fly when hit!',
-    '• Mythic, legendary, epic and some rare items have a ★ SPECIAL move: Down + Use (or G / right-click).',
+    '• Many strong items have a ★ SPECIAL move: Down + Use (or G / right-click). It follows your aim and costs 2 uses on limited items.',
     '• Move the mouse to AIM (computer). On phones drag USE to aim.',
     '• Explosions destroy brick & crate blocks (they grow back).',
     '• ESC = pause    M = mute',

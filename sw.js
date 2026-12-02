@@ -1,7 +1,7 @@
 // Offline support for the installed app.
 // Game files are served from the cache instantly and refreshed in the background,
 // so a new version shows up the next time the app is opened.
-const CACHE = 'randomizer-fight-v10';
+const CACHE = 'randomizer-fight-v11';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'js/core.js', 'js/icons.js', 'js/icons-new.js', 'js/icons-more.js', 'js/icons-mythic.js', 'js/icons-extra.js', 'js/icons-arsenal.js', 'js/world.js', 'js/player.js',

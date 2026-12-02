@@ -139,7 +139,15 @@ class BotCtrl {
       else {
         inp.slot = f.slot;
         if (f.face && p.facing !== f.face) { inp.left = f.face < 0; inp.right = f.face > 0; }
-        else if (p.sel === f.slot) { if (f.alt) inp.altP = true; else { inp.useP = true; inp.down = false; } this.fire = null; }
+        else if (p.sel === f.slot) {
+          if (f.alt) {
+            inp.altP = true;
+            // aim the special at the enemy (leading a moving target); worse bots aim worse
+            const t = this.targetOf(p);
+            if (t) { const lead = Math.min(0.35, dist(p.x, p.y, t.x, t.y) / 1400); inp.aim = Math.atan2(t.y + (t.vy || 0) * lead * 0.5 - p.y, t.x + (t.vx || 0) * lead - p.x) + rand(-1, 1) * this.d.miss * 0.45; inp.botAim = true; }
+          } else { inp.useP = true; inp.down = false; }
+          this.fire = null;
+        }
       }
     }
     if (inp.jumpP) inp.jump = true;
@@ -240,6 +248,23 @@ class BotCtrl {
         default: return 0;
       }
     };
+    // specials are aimed at the enemy, so they work up, down and diagonally too (when the bot can see them)
+    const los = !raycast(p.x, p.y - 4, tgt.x, tgt.y - 4, 12);
+    const scoreSpecial = (a, inst) => {
+      let s = 0;
+      switch (a.t) {
+        case 'melee': s = fd < (a.range || 80) + tr + 20 ? 3.2 : 0; break;
+        case 'shoot': s = fd > 40 && fd < (a.range || 800) && los ? 2.8 : 0; break;
+        case 'lob': s = fd > 80 && fd < (a.range || 600) ? 2.3 : 0; break;
+        case 'auto': s = fd < (a.range || 900) && !tgt.ghost ? 2.6 : 0; break;
+        case 'move': s = fd > 50 && fd < (a.range || 400) && los ? 2.8 : 0; break;
+        case 'buff': s = !hasEff(p, a.eff) && fd < (a.range || 500) ? 2 : 0; break;
+        case 'heal': s = p.hp < (a.hp || 55) ? 4 : 0; break;
+      }
+      if (tgt.isDecoy) s *= 0.3;
+      // on items with limited uses a special costs 2 uses: worth it, but not on the very last use
+      return s * (inst.uses === Infinity ? 1.5 : inst.uses >= 2 ? 1.25 : 0.9);
+    };
     for (let i = 0; i < 5; i++) {
       const inst = p.slots[i];
       if (!inst || inst.cd > 0) continue;
@@ -264,14 +289,14 @@ class BotCtrl {
       s *= (this.pers.mult[a.t] || 1) * rand(0.75, 1.25);
       if (s > bs) { bs = s; best = i; bestAlt = false; }
       if (def.alt && !(inst.altCd > 0)) {
-        const sa = scoreAi(def.alt.ai || { t: 'none' }, def, inst) * 1.25 * rand(0.75, 1.25);
+        const sa = scoreSpecial(def.alt.ai || { t: 'none' }, inst) * (this.pers.mult[(def.alt.ai || {}).t] || 1) * rand(0.85, 1.2);
         if (sa > bs) { bs = sa; best = i; bestAlt = true; }
       }
     }
     if (best >= 0) {
       if (Math.random() < this.d.miss) return;
       const bd = p.slots[best].def, t = (bestAlt ? bd.alt.ai : bd.ai).t;
-      const needFace = t === 'melee' || t === 'shoot' || t === 'lob' || t === 'move';
+      const needFace = !bestAlt && (t === 'melee' || t === 'shoot' || t === 'lob' || t === 'move');
       this.fire = { slot: best, face: needFace ? (Math.sign(dx) || 1) : 0, t: 0.5, alt: bestAlt };
     } else if (ad < 60 && ady < 40) {
       // punch with an empty slot

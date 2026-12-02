@@ -684,6 +684,131 @@ Object.assign(HOLD, {
   hellfire: { s: 0.9 }, bazooka: { dx: 6, s: 1.25, gun: 1 },
 });
 
+// ======================= 6 MORE MYTHICS =======================
+function foxWisp(p, x, y, vx, vy, dmg, delay) {
+  return proj({ x, y, vx, vy, r: 8, owner: p, life: 2.6, hitTiles: false,
+    preUpdate(dt) { if (this.age > delay) { const e = nearestFoe(this.owner, 1300); if (e) steer(this, e.x, e.y, 7, 720, dt); } else { this.vx *= Math.pow(0.15, dt); this.vy *= Math.pow(0.15, dt); } },
+    onHit(e) { hurt(e, dmg, this.owner, Math.sign(this.vx || 1) * 260, -160); addEffect(e, 'burn', 1.5, { src: this.owner }); burst(this.x, this.y, 10, { type: 'star', speed: [80, 240], color: ['#ff9ad8', '#6ad8ff', '#ffffff'], glow: true }); },
+    trail() { P({ x: this.x, y: this.y, vx: rand(-20, 20), vy: rand(-40, 0), life: 0.3, size: rand(3, 6), color: pick(['#ff9ad8', '#6ad8ff']), glow: true }); },
+    draw(ctx) { glow(ctx, this.x, this.y, 26, '#6ad8ff', 0.8); ball(ctx, this.x, this.y, 6, '#ffffff', '#ff7ac8'); } });
+}
+defItem('ragnarok', {
+  name: 'Ragnarok Axe', rarity: 'M', cd: 0.7, desc: 'Infinite. Hurl a burning axe that flies back to you (13 each way) and sets enemies on fire.', ai: { t: 'shoot', range: 500, dy: 70 },
+  use(p) { sfx('whoosh'); sfx('slash'); boomer(p, { dmg: 13, r: 20, speed: 1000, icon: 'ragnarok', size: 58, glow: '#ff6a1a', kb: 520, trail: ['#ffdd55', '#ff6a1a', '#ff3a1a'], hit(e) { addEffect(e, 'burn', 2.5, { src: p }); } }); return true; },
+  alt: {
+    name: 'World Splitter', cd: 6, desc: 'Smash the ground: fire spikes rip out on BOTH sides (16) and lightning hits both ends.', ai: { t: 'auto', range: 420 },
+    use(p) {
+      if (!needGround(p)) return false;
+      const f = p.facing, cols = ['#ffdd55', '#ff6a1a', '#5a1a0a'];
+      shake(16); sfx('boom'); p.swing = { t: 0, dur: 0.25, kind: 'hammer' };
+      groundSpikes(p, 7, 58, 16, cols); p.facing = -f; groundSpikes(p, 7, 58, 16, cols); p.facing = f;
+      skyBolt(p, p.x + f * 440, 12, 0.5); skyBolt(p, p.x - f * 440, 12, 0.5);
+      return true;
+    },
+  },
+});
+defItem('kitsune', {
+  name: 'Kitsune Fan', rarity: 'M', cd: 0.6, desc: 'Infinite. Wave the fan: 5 fox-fire wisps chase the enemy (4 + burn each).', ai: { t: 'shoot', range: 900, dy: 120 },
+  use(p) { sfx('whoosh'); const h = p.handPos(); for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.3; foxWisp(p, h.x, h.y, Math.cos(a) * 650 * p.facing, Math.sin(a) * 650, 4, 0.22); } return true; },
+  alt: {
+    name: 'Nine Tails', cd: 6, desc: '9 fox fires burst out around you, then all hunt the enemy (5 each).', ai: { t: 'auto', range: 900 },
+    use(p) { sfx('power'); sfx('whoosh'); const sv = AIM; AIM = null; for (let k = 0; k < 9; k++) { const a = k * TAU / 9; foxWisp(p, p.x, p.y, Math.cos(a) * 520, Math.sin(a) * 520, 5, 0.45); } AIM = sv; rbBurst(p.x, p.y, 20); return true; },
+  },
+});
+defItem('singularity', {
+  name: 'Singularity Cannon', rarity: 'M', cd: 0.9, desc: 'Infinite. Fires a mini black hole: it sucks enemies in, then pops (12).', ai: { t: 'shoot', range: 700, dy: 90 },
+  use(p) {
+    sfx('tele'); const h = p.handPos();
+    const pop = (x, y, o) => pullField(o, x, y, 230, 0.6, 1900, '#7a3aff', f => { explode(f.x, f.y, 85, 12, f.owner, { destroy: false, force: 700 }); });
+    proj({ x: h.x, y: h.y, vx: p.facing * 560, vy: 0, r: 12, owner: p, life: 0.9,
+      onHit() { pop(this.x, this.y, this.owner); }, onTile() { this.dead = true; pop(this.x, this.y, this.owner); }, onExpire() { pop(this.x, this.y, this.owner); },
+      trail() { P({ x: this.x + rand(-14, 14), y: this.y + rand(-14, 14), vx: 0, vy: 0, life: 0.3, size: 3, color: pick(['#c86bff', '#4a1a8a']), glow: true }); },
+      draw(ctx) { glow(ctx, this.x, this.y, 34, '#7a3aff', 0.9); ball(ctx, this.x, this.y, 10, '#2a0a4a', '#000000'); ctx.strokeStyle = '#e8c8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(this.x, this.y, 13, this.age * 9, this.age * 9 + 4); ctx.stroke(); } });
+    return true;
+  },
+  alt: {
+    name: 'Event Horizon', cd: 7, desc: 'A huge black hole opens on the enemy (or where you aim): it pulls for 1.5s, then explodes (22).', ai: { t: 'auto', range: 900 },
+    use(p) {
+      const e = nearestFoe(p, 1200); if (!e) return false; sfx('tele'); sfx('buzz');
+      const x = e.x, y = e.y - 10;
+      pullField(p, x, y, 400, 1.5, 2600, '#c86bff', f => { G.flash = 0.2; G.flashColor = '#e8c8ff'; explode(f.x, f.y, 150, 22, f.owner, { destroy: false, force: 1100 }); });
+      fxObj(1.5, function (ctx) { const k = 1 - this.t / this.t0, r = 18 + k * 26; glow(ctx, x, y, r * 3, '#7a3aff', 0.9); ball(ctx, x, y, r, '#1a0a2a', '#000000'); ctx.strokeStyle = 'rgba(232,200,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, r * 2, r * 0.6, G.time * 2, 0, TAU); ctx.stroke(); });
+      return true;
+    },
+  },
+});
+defItem('lance', {
+  name: 'Celestial Lance', rarity: 'M', cd: 0.6, desc: 'Infinite. Throw a spear of starlight that pierces everything (14).', ai: { t: 'shoot', range: 1000, dy: 60 },
+  use(p) {
+    sfx('laser'); sfx('whip'); const h = p.handPos();
+    proj({ x: h.x, y: h.y, vx: p.facing * 1350, vy: 0, r: 11, owner: p, life: 1, pierce: true, hitTiles: false,
+      onHit(e) { hurt(e, 14, this.owner, Math.sign(this.vx) * 600, -300); burst(e.x, e.y, 14, { type: 'star', speed: [100, 320], color: ['#ffffff', '#fff6b0', '#9ae8ff'], glow: true }); },
+      trail() { P({ type: 'star', x: this.x, y: this.y, vx: 0, vy: 0, life: 0.35, size: 3, color: pick(['#ffffff', '#fff6b0', '#9ae8ff']), glow: true }); },
+      draw(ctx) { glow(ctx, this.x, this.y, 30, '#fff6b0', 0.8); drawIcon(ctx, 'lance', this.x, this.y, 70, Math.atan2(this.vy, this.vx) + Math.PI / 4); } });
+    return true;
+  },
+  alt: {
+    name: 'Comet Dive', cd: 6, desc: 'Fly like a comet where you aim (18), then crash in a star blast (12).', ai: { t: 'move', range: 450 },
+    use(p) {
+      sfx('jet'); sfx('power');
+      const d = p.dash = { t: 0.33, speed: 1500, dmg: 18, kb: 850, kind: 'comet', hits: [] };
+      addObj({ layer: 2, update() {
+        if (p.dead) return false;
+        if (Math.random() < 0.9) P({ type: 'star', x: p.x, y: p.y, vx: rand(-60, 60), vy: rand(-60, 60), life: 0.4, size: rand(3, 6), color: pick(['#ffffff', '#fff6b0', '#9ae8ff']), glow: true });
+        if (p.dash === d) return true;
+        sfx('boom'); shake(10); rbBurst(p.x, p.y, 26);
+        P({ type: 'ring', x: p.x, y: p.y, size: 10, grow: 140, lw: 8, life: 0.35, color: '#fff6b0', glow: true, important: true });
+        for (const e of foes(p)) if (dist(e.x, e.y, p.x, p.y) < 150) hurt(e, 12, p, Math.sign(e.x - p.x || 1) * 650, -550);
+        return false;
+      }, draw() { } });
+      return true;
+    },
+  },
+});
+defItem('hydra', {
+  name: 'Venom Hydra', rarity: 'M', cd: 0.55, desc: 'Infinite. Three snake heads spit venom (5 + poison each).', ai: { t: 'shoot', range: 700, dy: 110 },
+  use(p) {
+    sfx('slip'); const h = p.handPos();
+    for (const a of [-0.17, 0, 0.17]) proj({ x: h.x, y: h.y, vx: Math.cos(a) * 880 * p.facing, vy: Math.sin(a) * 880 - 40, grav: 260, r: 7, owner: p, life: 1.2,
+      onHit(e) { hurt(e, 5, this.owner, Math.sign(this.vx) * 240, -140); addEffect(e, 'poison', 3, { src: this.owner }); },
+      onTile() { this.dead = true; burst(this.x, this.y, 6, { speed: [60, 180], color: ['#8be04a', '#3a8a1a'], size: [2, 4], grav: 600 }); },
+      trail() { if (Math.random() < 0.5) P({ x: this.x, y: this.y, vx: 0, vy: 30, life: 0.3, size: 3, color: '#8be04a', glow: true }); },
+      draw(ctx) { glow(ctx, this.x, this.y, 18, '#8be04a', 0.8); ball(ctx, this.x, this.y, 6, '#e8ff9a', '#3a8a1a'); } });
+    return true;
+  },
+  alt: {
+    name: 'Hydra Heads', cd: 6, desc: '3 giant venom heads burst out of the ground under the enemy (11 + poison).', ai: { t: 'auto', range: 900 },
+    use(p) {
+      const e = nearestFoe(p, 1200); if (!e) return false; sfx('buzz');
+      const cx = e.x, cy = e.y; let k = 0;
+      burstFire(p, 3, 0.2, () => {
+        const x = cx + (k++ - 1) * 85, g0 = groundBelow(x, cy - 220, 700), gy = g0 === null ? cy + 40 : g0;
+        sfx('snap'); shake(6);
+        for (const o of foes(p)) if (Math.abs(o.x - x) < 46 + o.r && o.y > gy - 180 && o.y < gy + 20) { hurt(o, 11, p, Math.sign(o.x - x || 1) * 250, -820); addEffect(o, 'poison', 3, { src: p }); }
+        burst(x, gy, 16, { type: 'square', speed: [150, 420], angle: -Math.PI / 2, spread: 0.9, size: [3, 6], color: ['#8be04a', '#3a6a1a', '#5a4030'], grav: 1400 });
+        fxObj(0.55, function (ctx) { const kk = this.t / this.t0, rise = Math.min(1, (1 - kk) * 5) * 90 * (0.3 + 0.7 * kk); ctx.save(); ctx.globalAlpha = Math.min(1, kk * 3); drawIcon(ctx, 'hydra', x, gy - rise * 0.6, 90, 0); ctx.restore(); });
+      });
+      return true;
+    },
+  },
+});
+defItem('titan', {
+  name: 'Titan Gauntlet', rarity: 'M', uses: 8, cd: 0.6, desc: 'A colossal punch (14, huge knockback) that also sends a shockwave forward (6).', ai: { t: 'melee', range: 110 },
+  use(p) {
+    p.swing = { t: 0, dur: 0.2, kind: 'hammer' }; sfx('bonk'); sfx('whoosh'); const h = p.handPos();
+    meleeHit(p, 95, 50, e => { hurt(e, 14, p, p.facing * 1050, -520, { melee: true }); shake(9); burst(e.x, e.y, 18, { type: 'spark', speed: [200, 600], color: ['#ffffff', '#ffd27a'], glow: true }); });
+    proj({ x: h.x, y: h.y, vx: p.facing * 760, vy: 0, r: 22, owner: p, life: 0.4, pierce: true, hitTiles: false,
+      onHit(e) { hurt(e, 6, this.owner, Math.sign(this.vx) * 500, -260); },
+      draw(ctx) { const k = Math.max(0, this.life / 0.4), a = Math.atan2(this.vy, this.vx); ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,220,140,${k})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(-10, 0, 22, -1.1, 1.1); ctx.stroke(); ctx.restore(); } });
+    return true;
+  },
+  alt: {
+    name: 'Meteor Fist', cd: 7, desc: 'A GIANT fist falls from the sky onto the enemy (24, huge blast).', ai: { t: 'auto', range: 1100 },
+    use(p) { const e = nearestFoe(p, 1400); if (!e) return false; sfx('buzz'); skyStrike(p, e.x + (e.vx || 0) * 0.3, 0.6, 150, 24, { r: 40, trail: ['#ffd27a', '#ffffff', '#c8964a'], draw: (ctx, o) => { glow(ctx, o.x, o.y, 90, '#ffd27a', 0.7); drawIcon(ctx, 'titan', o.x, o.y, 110, Math.PI); } }); return true; },
+  },
+});
+Object.assign(HOLD, { ragnarok: { rot: 0.4, s: 1.2, swing: Math.PI / 2 + 0.5 }, kitsune: { s: 0.95 }, singularity: { dx: 8, s: 1.2, gun: 1 }, lance: { rot: Math.PI / 4, s: 1.35 }, hydra: { s: 1 }, titan: { s: 1 } });
+
 // ======================= longer special cooldowns =======================
 // specials are big moves: every special now takes at least 8 seconds to recharge
 for (const d of ITEM_LIST) if (d.alt && !d.alt.cdScaled) { d.alt.cdScaled = true; d.alt.cd = Math.max(8, Math.round(d.alt.cd * 1.8)); }

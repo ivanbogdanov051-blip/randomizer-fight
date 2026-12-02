@@ -246,17 +246,24 @@ class Player {
       inst.cd = 0.15;
     }
   }
-  // SPECIAL move of a strong item: no uses spent, separate cooldown
+  // SPECIAL move of a strong item: its own cooldown, and it costs 2 uses on items with limited uses
   useSpecial(inst) {
     const def = inst.def, sp = def.alt;
     if ((inst.altCd || 0) > 0) { if ((this.spMsgT || 0) <= 0) { this.spMsgT = 0.5; floatText(this.x, this.y - this.r - 30, sp.name + ': ' + inst.altCd.toFixed(1) + 's', '#bbbbbb', 13); sfx('empty'); } return; }
-    if (aimOn(this)) { const c = Math.cos(this.aimA); if (Math.abs(c) > 0.02) this.facing = c > 0 ? 1 : -1; AIM = { p: this, a: this.aimA }; }
+    if (aimOn(this)) { const c = Math.cos(this.aimA); if (Math.abs(c) > 0.02) this.facing = c > 0 ? 1 : -1; AIM = { p: this, a: this.aimA, tgt: aimTarget(this) }; }
     const pre = { t: 'use', al: 1, i: this.i, id: def.id, x: Math.round(this.x), y: Math.round(this.y), f: this.facing, vx: Math.round(this.vx), vy: Math.round(this.vy), a: aimOn(this) ? Math.round(this.aimA * 100) / 100 : null };
     let ok;
+    const dash0 = this.dash, aimA = aimOn(this) ? this.aimA : null;
     try { ok = sp.use(this, inst); } finally { AIM = null; }
     if (ok) {
       netEvent(pre); this.stats.used++;
       inst.altCd = sp.cd; inst.cd = Math.max(inst.cd, 0.25);
+      // aimed dash specials fly along the aim, not only sideways
+      if (this.dash && this.dash !== dash0 && aimA !== null && this.dash.ang === undefined) this.dash.ang = aimA;
+      if (inst.uses !== Infinity) {
+        inst.uses -= Math.min(2, inst.uses);
+        if (inst.uses <= 0) { const idx = this.slots.indexOf(inst); if (idx >= 0) this.removeSlot(idx); }
+      }
       floatText(this.x, this.y - this.r - 34, '★ ' + sp.name.toUpperCase() + '!', '#ffd24a', 20);
       P({ type: 'ring', x: this.x, y: this.y, size: this.r, grow: 60, lw: 5, life: 0.35, color: '#ffd24a', glow: true });
     } else inst.altCd = 0.3;
@@ -276,7 +283,7 @@ class Player {
       return;
     }
     const inp = this.inp;
-    this.aimA = inp && inp.aim !== undefined && inp.aim !== null && !this.isBot ? inp.aim : null;
+    this.aimA = inp && inp.aim !== undefined && inp.aim !== null && (!this.isBot || inp.botAim) ? inp.aim : null;
     // timers
     this.punchCd -= dt; this.hitFlash -= dt; this.invuln -= dt; this.dropT -= dt; this.knockT -= dt; this.lastHitT -= dt; this.selT -= dt; this.portalCd -= dt; this.recoil = Math.max(0, this.recoil - dt);
     this.histT -= dt; if (this.histT <= 0) { this.histT = 0.1; this.hist.push({ x: this.x, y: this.y, hp: this.hp }); if (this.hist.length > 30) this.hist.shift(); }
@@ -332,7 +339,8 @@ class Player {
     if (this.dash) {
       const d = this.dash;
       d.t -= dt;
-      this.vx = this.facing * d.speed; this.vy = d.grav ? this.vy + GRAV * dt : 0;
+      if (d.ang !== undefined) { this.vx = Math.cos(d.ang) * d.speed; this.vy = Math.sin(d.ang) * d.speed; }
+      else { this.vx = this.facing * d.speed; this.vy = d.grav ? this.vy + GRAV * dt : 0; }
       if (Math.random() < 0.7) P({ type: 'dot', x: this.x, y: this.y, size: this.r, color: this.color, life: 0.22, alpha: 0.35, shrink: false });
       if (d.kind === 'cannon') { P({ x: this.x - this.facing * this.r, y: this.y + rand(-8, 8), vx: -this.facing * 200, vy: rand(-40, 40), life: 0.3, size: rand(4, 7), color: pick(['#ffdd55', '#ff8a2a']), glow: true }); P({ type: 'smoke', x: this.x, y: this.y, vx: 0, vy: -20, life: 0.6, size: 7, color: '#999999', shrink: false }); }
       if (d.kind === 'charger') P({ type: 'spark', x: this.x + rand(-10, 10), y: this.y + rand(-this.r, this.r), vx: -this.facing * 600, vy: rand(-40, 40), life: 0.2, size: 3, color: '#7af0ff', glow: true });

@@ -153,3 +153,60 @@ ip('bazooka', g => {
   line(g, [[-40, -5], [30, -5]], 'rgba(255,255,255,0.3)', 3, false);
   poly(g, '#ffd24a', [[-30, -4], [-22, -4], [-26, 4]], false);
 });
+// ---------- mythic set 3 ----------
+ip('ragnarok', g => {
+  g.save(); g.rotate(-Math.PI / 4);
+  rr(g, -4, -36, 8, 86, 3, lg(g, -4, 0, 4, 0, ['#5a3a2a', '#2a1a0a']));
+  g.beginPath(); g.moveTo(4, -42); g.quadraticCurveTo(46, -52, 44, -18); g.quadraticCurveTo(44, 8, 4, -4); g.closePath();
+  paintPath(g, lg(g, 4, -52, 44, 8, ['#fff07a', '#ff8a1a', '#a8200a']), true, 7, [4, -52, 40, 60]);
+  g.beginPath(); g.moveTo(-4, -38); g.quadraticCurveTo(-30, -40, -30, -20); g.quadraticCurveTo(-28, -4, -4, -10); g.closePath();
+  paintPath(g, lg(g, -30, -40, -4, -4, ['#fff07a', '#ff8a1a', '#a8200a']), true, 7, [-30, -40, 26, 36]);
+  rr(g, -7, -46, 14, 12, 4, rg(g, 0, -40, 8, ['#ffffff', '#4ad8ff', '#1a5ad8']));
+  for (const y of [8, 20, 32]) line(g, [[-4, y], [4, y + 4]], '#c8964a', 2, false);
+  g.restore();
+  flame(g, 26, -34, 0.28);
+});
+ip('kitsune', g => {
+  for (let k = 0; k < 7; k++) {
+    const a = -Math.PI / 2 + (k - 3) * 0.32;
+    g.beginPath(); g.moveTo(0, 30); g.lineTo(Math.cos(a - 0.15) * 52, 30 + Math.sin(a - 0.15) * 52); g.quadraticCurveTo(Math.cos(a) * 60, 30 + Math.sin(a) * 60, Math.cos(a + 0.15) * 52, 30 + Math.sin(a + 0.15) * 52); g.closePath();
+    paintPath(g, k % 2 ? lg(g, 0, -30, 0, 30, ['#ffffff', '#ffc8e8']) : lg(g, 0, -30, 0, 30, ['#ff7ac8', '#c83a8a']), true, 5);
+  }
+  circ(g, 0, 30, 7, '#c8964a');
+  for (const [x, y] of [[-34, -30], [30, -36]]) circ(g, x, y, 7, rg(g, x, y, 7, ['#ffffff', '#6ad8ff', '#1a7ad8']), false);
+});
+ip('singularity', g => {
+  rr(g, -48, -14, 70, 28, 8, lg(g, 0, -14, 0, 14, ['#5a4a8a', '#2a1a4a', '#120820']));
+  rr(g, -40, -24, 30, 10, 4, lg(g, 0, -24, 0, -14, ['#8a6ad8', '#3a2a6a']));
+  poly(g, lg(g, 0, 12, 0, 40, ['#3a2a5a', '#120820']), [[-36, 10], [-20, 10], [-24, 38], [-40, 38]]);
+  circ(g, 30, 0, 22, rg(g, 30, 0, 22, ['#000000', '#1a0a2a', '#7a3aff']));
+  g.strokeStyle = '#e8c8ff'; g.lineWidth = 3; g.beginPath(); g.ellipse(30, 0, 30, 9, -0.35, 0, TAU); g.stroke();
+  circ(g, 30, 0, 7, '#000000', false);
+});
+ip('lance', g => {
+  g.save(); g.rotate(-Math.PI / 4);
+  rr(g, -4, -20, 8, 74, 3, lg(g, -4, 0, 4, 0, ['#ffffff', '#c8d8ff', '#6a7ad8']));
+  poly(g, lg(g, -12, -60, 12, -20, ['#ffffff', '#fff6b0', '#ffc23a']), [[0, -62], [12, -26], [0, -18], [-12, -26]]);
+  rr(g, -16, -22, 32, 7, 3, lg(g, 0, -22, 0, -15, ['#fff6b0', '#d89a1a']));
+  g.restore();
+  starPath(g, 20, -20, 9, 3.5, 4, 0); paintPath(g, '#ffffff', false);
+  starPath(g, -26, 26, 6, 2.5, 4, 0); paintPath(g, '#fff6b0', false);
+});
+ip('hydra', g => {
+  for (const [x, rot, s] of [[-26, -0.35, 0.8], [26, 0.35, 0.8], [0, 0, 1]]) {
+    g.save(); g.translate(x, 6); g.rotate(rot); g.scale(s, s);
+    rr(g, -9, -4, 18, 46, 8, lg(g, -9, 0, 9, 0, ['#3a8a1a', '#8be04a', '#3a8a1a']));
+    g.beginPath(); g.ellipse(0, -16, 17, 14, 0, 0, TAU); paintPath(g, rg(g, -4, -20, 18, ['#c8ff8a', '#5ac83a', '#2a6a1a']), true, 6);
+    circ(g, -7, -20, 3.5, '#ffe14a', false); circ(g, 7, -20, 3.5, '#ffe14a', false);
+    poly(g, '#ffffff', [[-6, -8], [-3, -2], [0, -8]], false); poly(g, '#ffffff', [[0, -8], [3, -2], [6, -8]], false);
+    g.restore();
+  }
+});
+ip('titan', g => {
+  rr(g, -32, -20, 60, 46, 14, lg(g, -32, -20, 28, 26, ['#fff6b0', '#ffc23a', '#a86a0a']));
+  for (let k = 0; k < 4; k++) rr(g, -30 + k * 15, -38, 13, 24, 6, lg(g, 0, -38, 0, -14, ['#fff6b0', '#d89a1a']));
+  rr(g, -42, -8, 16, 26, 7, lg(g, -42, 0, -26, 0, ['#ffc23a', '#a86a0a']));
+  rr(g, -26, 24, 48, 16, 5, lg(g, 0, 24, 0, 40, ['#5a4a6a', '#2a1a3a']));
+  circ(g, -2, 4, 9, rg(g, -2, 4, 9, ['#ffffff', '#ff4a6a', '#8a0a2a']));
+  line(g, [[-22, -12], [16, -12]], 'rgba(255,255,255,0.45)', 3, false);
+});
