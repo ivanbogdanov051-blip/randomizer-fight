@@ -21,7 +21,7 @@ for (const m of [KEYMAPS.solo, KEYMAPS.p1]) {
   m.use.push('TUse'); m.next.push('TNext'); m.drop.push('TDrop'); (m.alt = m.alt || []).push('TAlt'); m.touch = true;
 }
 function touchSlotRects() {
-  const x0 = hudX((G.localIdx || 0) === 1 && G.players.length > 1 ? 1 : 0) + 12;
+  const x0 = hudX(!G.ffa && (G.localIdx || 0) === 1 && G.players.length > 1 ? 1 : 0) + 12;
   const out = []; for (let i = 0; i < 5; i++) out.push({ x: x0 + i * 70, y: VT + 72, w: 52, h: 52 }); return out;
 }
 function touchRole(p) {
@@ -88,13 +88,6 @@ function onTouch(e) {
   touchRecompute();
 }
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(ev, onTouch, { passive: false });
-
-// tap the join-code boxes on a phone to type the code
-function touchPromptCode() {
-  if (typeof window.prompt !== 'function') return;
-  const c = (window.prompt('Enter the 5-character game code:', NET.joinCode) || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  if (c) NET.joinCode = c;
-}
 
 // the gold ★ SPECIAL button: shows the charge and the special's name
 function drawSpecialButton(b0) {

@@ -116,7 +116,9 @@ function hurt(t, amt, src, kx = 0, ky = 0, o = {}) {
 
 function ko(p, killer, fell) {
   if (p.dead || G.net === 'client') return;
-  p.dead = true; p.lives--; p.respawnT = 2.0; p.stats.deaths++;
+  p.dead = true; if (!G.ffa) p.lives--; p.respawnT = 2.0; p.stats.deaths++;
+  // free-for-all: dying costs you everything you were carrying
+  if (G.ffa && p.slots.some(Boolean)) { p.slots = [null, null, null, null, null]; p.sel = 0; floatText(p.x, p.y - 40, 'ALL ITEMS LOST!', '#ff8a8a', 20); }
   if (killer && killer !== p && killer.stats) killer.stats.kos++;
   koFx(p, fell);
   netEvent({ t: 'ko', i: p.i, x: Math.round(p.x), y: Math.round(p.y), fell: fell ? 1 : 0 });
@@ -151,7 +153,18 @@ class Player {
     this.spawn(true);
   }
   spawn(first) {
-    const sp = world.map.spawns[this.i % 2];
+    let sp = world.map.spawns[this.i % 2];
+    // arena: appear on the free spot farthest from everyone else
+    if (G.ffa && world.spots.length) {
+      let best = null, bd = -1;
+      for (let k = 0; k < 14; k++) {
+        const s = pick(world.spots), tx = Math.floor(s.x / TILE), ty = Math.floor(s.y / TILE);
+        if (tileAt(tx, ty) || tileAt(tx, ty - 1)) continue;
+        let d = 1e9; for (const o of G.players) if (o !== this && !o.dead) d = Math.min(d, dist(o.x, o.y, s.x, s.y));
+        if (d > bd) { bd = d; best = [tx, ty + 1]; }
+      }
+      if (best) sp = best;
+    }
     this.x = sp[0] * TILE + 16; this.y = sp[1] * TILE - 22 - (first ? 0 : 500);
     if (!first) {
       // find a safe spot above spawn
@@ -876,5 +889,5 @@ class Player {
     ctx.strokeStyle = '#c08a4a'; ctx.lineWidth = 1.5; ctx.stroke();
     if (k > 0.4 && k < 0.7) glow(ctx, tx, ty, 26, '#fff0a0', 0.9);
   }
-  get tag() { return this.isBot ? 'BOT' : 'P' + (this.i + 1); }
+  get tag() { if (G.ffa) { const n = this.name || ''; return n.length > 12 ? n.slice(0, 11) + '…' : n; } return this.isBot ? 'BOT' : 'P' + (this.i + 1); }
 }

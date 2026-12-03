@@ -212,20 +212,29 @@ function resetWorldState() {
 }
 function startMatch(mode, mapIdx) {
   G.demo = false; G.mode = mode;
-  G.net = mode === 'host' ? 'host' : mode === 'client' ? 'client' : null;
-  G.localIdx = mode === 'client' ? 1 : 0;
-  const mi = mapIdx !== undefined ? mapIdx : settings.map < 0 ? randi(0, MAPS.length - 1) : settings.map;
+  G.net = mode === 'ffa' ? 'host' : mode === 'client' ? 'client' : null;
+  G.ffa = mode === 'ffa' || mode === 'client';
+  G.localIdx = 0; G.localId = 0;
+  const mi = mapIdx !== undefined ? mapIdx : (settings.map < 0 || G.ffa) ? randi(0, MAPS.length - 1) : settings.map;
+  G.mapIdx = mi;
   loadMap(mi); resetWorldState();
+  if (G.ffa) {
+    NET.events = []; NET.acc = {}; NET.localCtrl = new HumanCtrl('solo');
+    G.players = [];
+    if (mode === 'ffa') {
+      const me = addPlayer({ name: PROFILE.name || 'PLAYER', color: PROFILE.color, hat: PROFILE.hat, pat: PROFILE.pat, ctrl: NET.localCtrl });
+      G.localId = me.i;
+      for (let k = 0; k < FILL_TO; k++) balanceBots();
+      for (const p of G.players) p.give(randomItem(), true);
+    } else G.localId = NET.myPid;
+    G.cam.x = WORLD_W / 2; G.cam.y = WORLD_H / 2; G.cam.z = 0.8;
+    G.countdown = 0; G.lastCount = 0; G.matchTime = 1;
+    G.state = 'play'; UI.sel = 0;
+    return;
+  }
   const lives = settings.lives;
   NET.events = []; NET.acc = {};
-  if (mode === 'host' || mode === 'client') {
-    NET.remote = mode === 'host' ? new RemoteCtrl() : null;
-    NET.localCtrl = new HumanCtrl('solo');
-    G.players = [
-      new Player(0, { name: 'PLAYER 1', color: PCOL[0], ctrl: mode === 'host' ? NET.localCtrl : new NullCtrl(), lives }),
-      new Player(1, { name: 'PLAYER 2', color: PCOL[1], ctrl: mode === 'host' ? NET.remote : new NullCtrl(), lives }),
-    ];
-  } else if (mode === 'bot') {
+  if (mode === 'bot') {
     G.players = [
       new Player(0, { name: 'PLAYER', color: PCOL[0], ctrl: new HumanCtrl('solo'), lives }),
       new Player(1, { name: 'BOT', color: PCOL[1], ctrl: new BotCtrl(settings.diff), bot: true, lives }),
@@ -239,8 +248,7 @@ function startMatch(mode, mapIdx) {
   // custom looks: you are player 1 (or player 2 when you joined an online game)
   const me = G.players[G.localIdx], other = G.players[1 - G.localIdx];
   applyLook(me, PROFILE);
-  if (mode === 'host' || mode === 'client') { if (NET.remoteProf) applyLook(other, NET.remoteProf); }
-  else if (other) { other.color = rivalColor(me.color); if (mode === 'pvp') { other.name = 'PLAYER 2'; if (me.name === 'PLAYER') me.name = 'PLAYER 1'; } }
+  if (other) { other.color = rivalColor(me.color); if (mode === 'pvp') { other.name = 'PLAYER 2'; if (me.name === 'PLAYER') me.name = 'PLAYER 1'; } }
   if (mode !== 'client') for (const p of G.players) p.give(randomItem(), true);
   G.cam.x = WORLD_W / 2; G.cam.y = WORLD_H / 2; G.cam.z = 0.7;
   G.countdown = 3.3; G.lastCount = 4;
@@ -248,7 +256,7 @@ function startMatch(mode, mapIdx) {
   UI.sel = 0;
 }
 function startDemo() {
-  G.demo = true; G.mode = 'demo'; G.net = null; G.localIdx = 0;
+  G.demo = true; G.mode = 'demo'; G.net = null; G.ffa = false; G.localIdx = 0; G.localId = 0;
   loadMap(randi(0, MAPS.length - 1)); resetWorldState();
   G.players = [
     new Player(0, { name: 'RED', color: PCOL[0], ctrl: new BotCtrl(2), bot: true, lives: 99 }),
@@ -287,7 +295,8 @@ function stepGame(dt, ev) {
   G.shake = Math.max(0, G.shake - dt * 45) * Math.pow(0.02, dt);
   updateCam(dt);
   // win check
-  if (!G.demo && (G.state === 'play' || G.state === 'pause') && G.overT <= 0) {
+  if (G.ffa) { G.ffaT = (G.ffaT || 0) - dt; if (G.ffaT <= 0) { G.ffaT = 3; balanceBots(); } }
+  if (!G.demo && !G.ffa && (G.state === 'play' || G.state === 'pause') && G.overT <= 0) {
     const out = G.players.filter(p => p.lives <= 0 && p.dead);
     if (out.length) {
       const alive = G.players.filter(p => p.lives > 0);
@@ -307,7 +316,8 @@ function stepGame(dt, ev) {
   }
 }
 function updateCam(dt) {
-  const ps = G.players.filter(p => !p.dead);
+  let ps = G.players.filter(p => !p.dead);
+  if (G.ffa) { const me = G.players[G.localIdx]; if (me && !me.dead) ps = ps.filter(p => p === me || dist(p.x, p.y, me.x, me.y) < 520); else if (me) ps = []; if (me && !ps.length) ps = [{ x: me.tx !== undefined ? me.tx : me.x, y: me.ty !== undefined ? me.ty : me.y }]; }
   let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
   const pts = ps.length ? ps.map(p => [p.x, p.y]) : [[WORLD_W / 2, WORLD_H / 2]];
   for (const [x, y] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
@@ -362,7 +372,7 @@ function drawWorld() {
   if (G.tsFx > 0) { ctx.fillStyle = `rgba(200,180,255,${G.tsFx * 0.35})`; ctx.fillRect(VL, VT, VR - VL, VB - VT); }
   ctx.drawImage(getVignette(), VL, VT, VR - VL, VB - VT);
   for (const p of G.players) {
-    if (!p.isBot && !p.dead && p.hp < 30 && !G.demo && (!G.net || p.i === G.localIdx)) {
+    if (!p.isBot && !p.dead && p.hp < 30 && !G.demo && (!G.net || p === G.players[G.localIdx])) {
       const a = (0.2 + Math.sin(G.time * 8) * 0.1) * (1 - p.hp / 30);
       const gr = ctx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 0.95);
       gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(1, `rgba(255,0,0,${a})`);
@@ -396,10 +406,11 @@ function drawCard(p, x0, y0) {
   drawAvatar(x0 + 34, y0 + 34, 22, p.color, p.dead);
   ctx.font = F(20); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = p.color;
   ctx.fillText(p.name, x0 + 64, y0 + 20);
-  if (G.net && p.i === G.localIdx) { ctx.fillStyle = p.color; roundRect(ctx, x0 + 372 - 58, y0 + 10, 46, 20, 8); ctx.fill(); ctx.font = F(13); ctx.fillStyle = '#1a1030'; ctx.textAlign = 'center'; ctx.fillText('YOU', x0 + 372 - 35, y0 + 21); ctx.textAlign = 'left'; ctx.font = F(20); }
+  if (G.net && p === G.players[G.localIdx]) { ctx.fillStyle = p.color; roundRect(ctx, x0 + 372 - 58, y0 + 10, 46, 20, 8); ctx.fill(); ctx.font = F(13); ctx.fillStyle = '#1a1030'; ctx.textAlign = 'center'; ctx.fillText('YOU', x0 + 372 - 35, y0 + 21); ctx.textAlign = 'left'; ctx.font = F(20); }
   // lives
   const nw = ctx.measureText(p.name).width;
-  if (p.lives <= 6) for (let i = 0; i < Math.max(p.maxLives, p.lives); i++) drawIcon(ctx, i < p.lives ? 'heart' : 'heartEmpty', x0 + 80 + nw + i * 19, y0 + 20, 17);
+  if (G.ffa) { ctx.font = F(16); ctx.fillStyle = '#ffd24a'; ctx.textAlign = 'left'; ctx.fillText('KOs ' + p.stats.kos + '   ·   deaths ' + p.stats.deaths, x0 + 76 + nw, y0 + 21); }
+  else if (p.lives <= 6) for (let i = 0; i < Math.max(p.maxLives, p.lives); i++) drawIcon(ctx, i < p.lives ? 'heart' : 'heartEmpty', x0 + 80 + nw + i * 19, y0 + 20, 17);
   else { drawIcon(ctx, 'heart', x0 + 80 + nw, y0 + 20, 17); ctx.font = F(16); ctx.fillStyle = '#fff'; ctx.fillText('×' + p.lives, x0 + 92 + nw, y0 + 21); }
   ctx.globalAlpha = 1;
   // hp bar
@@ -512,8 +523,11 @@ function drawCrosshair() {
 function hudX(i) { return i ? VR - 14 - 372 : VL + 14; }
 function drawHUD() {
   if (!G.players.length) return;
-  drawCard(G.players[0], hudX(0), VT + 12);
-  if (G.players[1]) drawCard(G.players[1], hudX(1), VT + 12);
+  if (G.ffa) { const me = G.players[G.localIdx]; if (me) drawCard(me, hudX(0), VT + 12); drawScoreboard(); }
+  else {
+    drawCard(G.players[0], hudX(0), VT + 12);
+    if (G.players[1]) drawCard(G.players[1], hudX(1), VT + 12);
+  }
   // center: timer
   const t = G.matchTime || 0;
   const mm = Math.floor(t / 60), ss = Math.floor(t % 60);
@@ -525,7 +539,7 @@ function drawHUD() {
   // lucky block count
   ctx.font = F(13); ctx.fillStyle = '#ffd24a';
   ctx.fillText(`? × ${G.lucky.length}`, W / 2, 82);
-  if (G.net) { ctx.font = F(12); ctx.fillStyle = NET.ping < 120 ? '#7aff8a' : '#ffb04a'; ctx.fillText(NET.laggy ? 'ONLINE  ·  connection hiccup...' : 'ONLINE  ' + (NET.ping ? NET.ping + ' ms' : ''), W / 2, 98); }
+  if (G.net) { ctx.font = F(12); ctx.fillStyle = NET.ping < 120 ? '#7aff8a' : '#ffb04a'; ctx.fillText(NET.laggy ? 'ONLINE  ·  connection hiccup...' : G.net === 'host' ? 'ONLINE  ·  YOUR ARENA' : 'ONLINE  ' + (NET.ping ? NET.ping + ' ms' : '') + (NET.direct ? '  ·  direct' : '  ·  relay'), W / 2, 98); }
   // feed
   let fy = 106;
   for (const f of G.feed) {
@@ -564,6 +578,26 @@ function drawHUD() {
     const k = G.matchTime / 0.9;
     bigText('FIGHT!', W / 2, H / 2, 130 * (1 + k * 0.4), '#ffd24a', 1 - k);
   }
+}
+function drawScoreboard() {
+  const rows = G.players.slice().sort((a, b) => b.stats.kos - a.stats.kos || a.stats.deaths - b.stats.deaths);
+  const x0 = VR - 14 - 300, y0 = VT + 12, rh = 26, h = 40 + rows.length * rh;
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,12,30,0.74)'; roundRect(ctx, x0, y0, 300, h, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.font = F(15); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffd24a';
+  ctx.fillText('ARENA  ' + G.players.filter(p => !p.isBot).length + '/' + MAX_PLAYERS, x0 + 14, y0 + 20);
+  ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = F(12); ctx.fillText('KOs   deaths', x0 + 286, y0 + 20);
+  rows.forEach((p, k) => {
+    const y = y0 + 40 + k * rh + rh / 2 - 4, me = p === G.players[G.localIdx];
+    if (me) { ctx.fillStyle = rgba(p.color, 0.22); roundRect(ctx, x0 + 6, y - rh / 2 + 2, 288, rh - 2, 8); ctx.fill(); }
+    drawAvatar(x0 + 22, y, 9, p.color, p.dead);
+    ctx.font = F(15); ctx.textAlign = 'left'; ctx.fillStyle = me ? '#ffffff' : p.isBot ? '#a8a8c0' : p.color;
+    let nm = p.name; while (ctx.measureText(nm).width > 150 && nm.length > 3) nm = nm.slice(0, -1);
+    ctx.fillText(nm, x0 + 38, y);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.fillText('' + p.stats.kos, x0 + 228, y); ctx.fillStyle = '#c8c8d8'; ctx.fillText('' + p.stats.deaths, x0 + 280, y);
+  });
+  ctx.restore();
 }
 function bigText(t, x, y, size, col, a = 1) {
   ctx.save(); ctx.globalAlpha = Math.max(0, a);
@@ -660,7 +694,7 @@ function screenMenu(ev) {
   const bx = W / 2 - 220, bw = 440, bh = 42; let y = 186; const gap = 48;
   if (button(bx, y, bw, bh, 'VS BOT', { color: '#ffd24a', size: 26, icon: 'swords' }).click) startMatch('bot'); y += gap;
   if (button(bx, y, bw, bh, 'VS PLAYER  (same keyboard)', { color: '#7affd4', icon: 'people' }).click) startMatch('pvp'); y += gap;
-  if (button(bx, y, bw, bh, 'ONLINE PVP', { color: '#4aa8ff', icon: 'globe' }).click) { G.state = 'online'; UI.sel = 0; if (!NET.role) NET.status = ''; } y += gap;
+  if (button(bx, y, bw, bh, 'PLAY ONLINE', { color: '#4aa8ff', icon: 'globe' }).click) { G.state = 'online'; UI.sel = 0; if (!NET.role) { NET.status = ''; NET.hint = ''; netQuickPlay(); } } y += gap;
   const mapName = settings.map < 0 ? 'Random' : MAPS[settings.map].name;
   let r = button(bx, y, bw, bh, 'MAP:  ' + mapName, { option: true, color: '#4ad8ff' }); y += gap;
   if (r.left) settings.map = settings.map <= -1 ? MAPS.length - 1 : settings.map - 1;
@@ -803,9 +837,9 @@ function screenPause(ev) {
   const bx = W / 2 - 170, bw = 340;
   if (G.net) {
     ctx.font = F(18); ctx.textAlign = 'center'; ctx.fillStyle = '#ffd24a';
-    ctx.fillText('Online matches keep running while this menu is open!', W / 2, 252);
+    ctx.fillText('The arena keeps going while this menu is open!', W / 2, 252);
     if (button(bx, 290, bw, 52, 'RESUME', { color: '#7aff6a' }).click) G.state = 'play';
-    if (button(bx, 356, bw, 52, 'LEAVE MATCH', { color: '#ff8a5a' }).click) { netClose(); startDemo(); G.state = 'menu'; UI.sel = 0; }
+    if (button(bx, 356, bw, 52, 'LEAVE ARENA', { color: '#ff8a5a' }).click) { netClose(); startDemo(); G.state = 'menu'; UI.sel = 0; }
     uiEnd(); return;
   }
   if (button(bx, 290, bw, 52, 'RESUME', { color: '#7aff6a' }).click) G.state = 'play';
@@ -815,65 +849,26 @@ function screenPause(ev) {
 }
 function screenOnline(ev) {
   ctx.fillStyle = 'rgba(8,6,24,0.8)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
-  bigText('ONLINE PVP', W / 2, 60, 58, '#4aa8ff');
-  ctx.font = '16px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c8d0e8';
-  ctx.fillText('Play against a friend on another computer. One of you hosts, the other types the code.', W / 2, 108);
-  // code typing for joining
-  if (NET.role !== 'host') {
-    for (const k in ev) {
-      if (!ev[k]) continue;
-      let ch = null;
-      if (/^Key[A-Z]$/.test(k)) ch = k[3];
-      else if (/^Digit[0-9]$/.test(k)) ch = k[5];
-      if (ch && NET.joinCode.length < 5) { NET.joinCode += ch; sfx('select'); }
-      if (k === 'Backspace') NET.joinCode = NET.joinCode.slice(0, -1);
-    }
+  bigText('ONLINE FREE-FOR-ALL', W / 2, 70, 56, '#4aa8ff');
+  ctx.font = '17px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#c8d0e8';
+  ctx.fillText('Jump into an arena with anyone who is online. No codes - up to 8 players, bots fill empty spots.', W / 2, 122);
+  ctx.fillText('Endless fight: respawn after every KO, but you LOSE ALL YOUR ITEMS when you die!', W / 2, 148);
+  panel(W / 2 - 330, 180, 660, 250);
+  const searching = !!NET.mq || NET.busy;
+  drawIcon(ctx, 'globe', W / 2, 250, 90, searching ? G.time * 1.5 : 0);
+  ctx.font = F(24); ctx.fillStyle = '#ffe9a0'; ctx.textAlign = 'center';
+  const dots = searching ? '.'.repeat(1 + Math.floor(G.time * 2) % 3) : '';
+  ctx.fillText((NET.status || 'Press PLAY ONLINE to find a game').replace(/\.\.\.$/, '') + (NET.status && NET.status.endsWith('...') ? dots : ''), W / 2, 340);
+  if (NET.hint) { ctx.font = '15px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#c8d0e8'; ctx.fillText(NET.hint, W / 2, 372); }
+  if (NET.mq && NET.role !== 'client') { const o = onlineSummary(); ctx.font = F(16); ctx.fillStyle = '#9ad8ff'; ctx.fillText(o.rooms ? o.rooms + ' open arena' + (o.rooms > 1 ? 's' : '') + ' · ' + o.players + ' player' + (o.players === 1 ? '' : 's') + ' online' : 'No open arenas yet - you will open one', W / 2, 404); }
+  uiBegin(ev);
+  if (button(W / 2 - 230, 456, 460, 62, searching ? 'CANCEL' : 'PLAY ONLINE', { color: searching ? '#ff8a8a' : '#7aff6a', icon: 'globe' }).click) {
+    if (searching) { netClose(); NET.status = ''; NET.hint = ''; } else netQuickPlay();
   }
-  // host panel
-  panel(80, 140, 520, 380); panel(680, 140, 520, 380);
-  ctx.font = F(28); ctx.fillStyle = PCOL[0]; ctx.textAlign = 'center'; ctx.fillText('HOST A GAME', 340, 180);
-  ctx.font = F(28); ctx.fillStyle = PCOL[1]; ctx.fillText('JOIN A GAME', 940, 180);
-  ctx.font = '15px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#c8d0e8';
-  ctx.fillText('You play red. Uses the map and lives from the main menu.', 340, 210);
-  ctx.fillText('You play blue. Type the code your friend sees.', 940, 210);
-  if (NET.role === 'host' && NET.code) {
-    ctx.font = '15px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.fillText('Tell your friend this code:', 340, 258);
-    for (let i = 0; i < NET.code.length; i++) {
-      const x = 340 - 2 * 74 + i * 74 - 32;
-      ctx.fillStyle = '#ffffff'; roundRect(ctx, x, 280, 64, 80, 12); ctx.fill();
-      ctx.font = F(52); ctx.fillStyle = '#1a1030'; ctx.textAlign = 'center'; ctx.fillText(NET.code[i], x + 32, 324);
-    }
-    const dots = '.'.repeat(1 + Math.floor(G.time * 2) % 3);
-    ctx.font = F(18); ctx.fillStyle = '#ffd24a'; ctx.fillText(NET.conn ? 'Starting...' : 'Waiting for your friend' + dots, 340, 400);
-  }
-  // join code box
-  for (let i = 0; i < 5; i++) {
-    const x = 940 - 2 * 74 + i * 74 - 32;
-    const ch = NET.joinCode[i] || '';
-    const cur = i === NET.joinCode.length && NET.role !== 'host' && Math.floor(G.time * 2) % 2 === 0;
-    ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(ctx, x, 260, 64, 80, 12); ctx.fill();
-    ctx.strokeStyle = cur ? '#4aa8ff' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.font = F(52); ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(ch, x + 32, 304);
-  }
-  ctx.font = '14px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#9aa4c0';
-  ctx.fillText(typeof TOUCH !== 'undefined' && TOUCH.on ? 'Tap the boxes to type the code' : 'Type letters and numbers  •  Backspace to erase  •  Ctrl+V to paste', 940, 366);
-  if (ev.Mouse0 && NET.role !== 'host' && mouse.x > 940 - 190 && mouse.x < 940 + 190 && mouse.y > 255 && mouse.y < 345 && typeof touchPromptCode === 'function' && TOUCH.on) touchPromptCode();
-  // buttons (keep W/S free for typing)
-  const ue = { Enter: ev.Enter, NumpadEnter: ev.NumpadEnter, Mouse0: ev.Mouse0, ArrowUp: ev.ArrowUp, ArrowDown: ev.ArrowDown };
-  uiBegin(ue);
-  if (button(170, 430, 340, 54, NET.role === 'host' ? 'CANCEL HOSTING' : 'HOST GAME', { color: '#ff8a8a', icon: 'globe' }).click) {
-    if (NET.role === 'host') { netClose(); NET.status = ''; } else netHost();
-  }
-  if (button(770, 430, 340, 54, 'JOIN GAME', { color: '#7ab8ff', icon: 'people' }).click) netJoin(NET.joinCode);
-  if (button(W / 2 - 110, 600, 220, 48, 'BACK', { color: '#ffd24a' }).click) { netClose(); NET.status = ''; G.state = 'menu'; UI.sel = 2; }
+  if (button(W / 2 - 110, 600, 220, 48, 'BACK', { color: '#ffd24a' }).click) { netClose(); NET.status = ''; NET.hint = ''; G.state = 'menu'; UI.sel = 2; }
   uiEnd();
-  if (NET.status) {
-    ctx.font = F(19); ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9a0';
-    ctx.fillText(NET.status, W / 2, 556);
-  }
-  if (NET.hint) { ctx.font = '14px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#c8d0e8'; ctx.fillText(NET.hint, W / 2, 582); }
-  ctx.font = '13px Segoe UI, Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.5)';
-  ctx.fillText('Both players use the solo controls (WASD/arrows, Space, F/J/Click). Needs internet. Works from the game files or a hosted site, not inside claude.ai.', W / 2, H - 14);
+  ctx.font = '13px Segoe UI, Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.textAlign = 'center';
+  ctx.fillText('Your name, color and hat come from CUSTOMIZE. Needs internet. Use the game website or app (not the claude.ai preview).', W / 2, H - 14);
 }
 function screenOver(ev, dt) {
   ctx.fillStyle = 'rgba(8,6,24,0.62)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
@@ -906,13 +901,6 @@ function screenOver(ev, dt) {
     if (i) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(W / 2 - 310, y + 18, 620, 1); }
   });
   uiBegin(ev);
-  if (G.net) {
-    const host = G.net === 'host';
-    const lbl = host ? 'REMATCH' : NET.rematchAsked ? 'ASKED HOST...' : 'ASK REMATCH';
-    if (button(W / 2 - 230, 528, 220, 54, lbl, { color: '#7aff6a' }).click) { if (host) hostStartOnline(); else { netSend({ t: 'rematch' }); NET.rematchAsked = true; } }
-    if (button(W / 2 + 10, 528, 220, 54, 'LEAVE', { color: '#ffd24a' }).click) { netClose(); G.state = 'menu'; UI.sel = 0; startDemo(); }
-    uiEnd(); return;
-  }
   if (button(W / 2 - 230, 528, 220, 54, 'REMATCH', { color: '#7aff6a' }).click) startMatch(G.mode);
   if (button(W / 2 + 10, 528, 220, 54, 'MENU', { color: '#ffd24a' }).click) { G.state = 'menu'; UI.sel = 0; startDemo(); }
   uiEnd();

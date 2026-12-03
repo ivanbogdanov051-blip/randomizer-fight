@@ -11,7 +11,8 @@ const world = {
 function tileAt(tx, ty) { if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return 0; return world.tiles[ty * COLS + tx]; }
 function setTile(tx, ty, t) { if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return; world.tiles[ty * COLS + tx] = t; world.dirty = true; world.navVer = (world.navVer || 0) + 1; }
 function isSolidT(t) { return t === 1 || t === 2 || t === 3; }
-function isBreakT(t) { return t === 2 || t === 3; }
+// weapons that break blocks break EVERY kind of block; map blocks grow back after ~20-28 s
+function isBreakT(t) { return t === 1 || t === 2 || t === 3 || t === 4; }
 function solidAt(tx, ty) { return isSolidT(tileAt(tx, ty)); }
 function solidPx(x, y) { return solidAt(Math.floor(x / TILE), Math.floor(y / TILE)); }
 function platPx(x, y) { const ty = Math.floor(y / TILE); return tileAt(Math.floor(x / TILE), ty) === T.PLANK && (y - ty * TILE) < 12; }
@@ -44,6 +45,7 @@ const TILE_COLORS = t => {
   const th = world.theme;
   if (t === T.BRICK) return [th.brick, shade(th.brick, -0.3), shade(th.brick, 0.2)];
   if (t === T.CRATE) return [th.crate, shade(th.crate, -0.35), '#e8c38a'];
+  if (t === T.PLANK) return [th.plank, shade(th.plank, -0.3), shade(th.plank, 0.2)];
   return [th.stone, shade(th.stone, -0.3)];
 };
 function breakTile(tx, ty, quiet) {
