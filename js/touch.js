@@ -10,6 +10,7 @@ const TBTN = [
   { id: 'TUse', label: 'USE', x: 1030, y: 640, r: 54, col: '#ff8a5a' },
   { id: 'TNext', label: 'SWAP', x: 1188, y: 470, r: 38, col: '#4aa8ff' },
   { id: 'TDrop', label: 'DROP', x: 1066, y: 520, r: 30, col: '#bbbbbb' },
+  { id: 'TOff', label: '2ND', x: 948, y: 548, r: 40, col: '#4ae0ff', off: true },
   { id: 'TAlt', label: '★', x: 900, y: 656, r: 44, col: '#ffd24a', special: true },
 ];
 const TPAUSE = { x: 760, y: 40, r: 24 };
@@ -18,7 +19,7 @@ const bpos = b => ({ x: VR - (W - b.x), y: VB - (H - b.y), r: b.r });
 const ppos = () => ({ x: TPAUSE.x, y: VT + TPAUSE.y, r: TPAUSE.r });
 for (const m of [KEYMAPS.solo, KEYMAPS.p1]) {
   m.left.push('TLeft'); m.right.push('TRight'); m.down.push('TDown'); m.jump.push('TJump');
-  m.use.push('TUse'); m.next.push('TNext'); m.drop.push('TDrop'); (m.alt = m.alt || []).push('TAlt'); m.touch = true;
+  m.use.push('TUse'); m.next.push('TNext'); m.drop.push('TDrop'); (m.alt = m.alt || []).push('TAlt'); (m.off = m.off || []).push('TOff'); m.touch = true;
 }
 function touchSlotRects() {
   const x0 = hudX(!G.ffa && (G.localIdx || 0) === 1 && G.players.length > 1 ? 1 : 0) + 12;
@@ -34,7 +35,7 @@ function touchRole(p) {
 }
 function touchHasSpecial() { const me = G.players[G.localIdx || 0]; const it = me && me.item(); return !!(it && it.def.alt); }
 function touchRecompute() {
-  for (const k of ['TLeft', 'TRight', 'TDown', 'TJump', 'TUse', 'TNext', 'TDrop', 'TAlt']) keys[k] = false;
+  for (const k of ['TLeft', 'TRight', 'TDown', 'TJump', 'TUse', 'TNext', 'TDrop', 'TAlt', 'TOff']) keys[k] = false;
   for (const t of TOUCH.pts.values()) {
     if (t.role === 'stick') {
       const dx = t.x - t.sx, dy = t.y - t.sy;
@@ -156,8 +157,9 @@ function drawTouch() {
       const q = bpos(TBTN[1]); ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(q.x + clamp(dx, -60, 60), q.y + clamp(dy, -60, 60), 16, 0, TAU); ctx.fill();
     }
   }
-  // show what USE will do
+  // show what USE and 2ND will do
   const me = G.players[G.localIdx || 0];
+  if (me && !me.dead) { const off = me.sel2 >= 0 ? me.slots[me.sel2] : null; const q2 = bpos(TBTN.find(b => b.off)); ctx.globalAlpha = 0.9; drawIcon(ctx, off ? off.def.id : 'fist', q2.x, q2.y - q2.r - 16, 24); }
   if (me && !me.dead) { const it = me.item(); if (it) { ctx.globalAlpha = 0.9; { const q = bpos(TBTN[1]); drawIcon(ctx, it.def.id, q.x, q.y - 56, 30); } } }
   ctx.restore();
 }

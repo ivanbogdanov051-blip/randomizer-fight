@@ -146,7 +146,7 @@ class Player {
   constructor(i, o) {
     this.i = i; this.name = o.name; this.color = o.color; this.ctrl = o.ctrl; this.isBot = !!o.bot; this.hat = o.hat || ''; this.pat = o.pat || '';
     this.lives = o.lives; this.maxLives = o.lives;
-    this.slots = [null, null, null, null, null]; this.sel = 0;
+    this.slots = [null, null, null, null, null]; this.sel = 0; this.sel2 = -1;
     this.stats = { dmg: 0, taken: 0, kos: 0, deaths: 0, lucky: 0, used: 0 };
     this.effects = {};
     this.inp = {};
@@ -226,6 +226,27 @@ class Player {
     this.slotPop = this.slotPop || [0, 0, 0, 0, 0]; this.slotPop[i] = 1;
     if (!silent) toast(this, def.id, def.name, RARITY[def.rarity].color);
     return true;
+  }
+  // the 2nd hand holds another item: keep it pointing at a real item that isn't in the main hand
+  fixOff() {
+    if (this.sel2 >= 0 && this.sel2 !== this.sel && this.slots[this.sel2]) return;
+    this.sel2 = -1;
+    for (let k = 1; k < 5; k++) { const j = (this.sel + k) % 5; if (this.slots[j]) { this.sel2 = j; return; } }
+  }
+  cycleOff() {
+    const cand = [1, 2, 3, 4].map(k => (Math.max(this.sel2, this.sel) + k) % 5).filter(j => j !== this.sel && this.slots[j]);
+    if (cand.length) { this.sel2 = cand[0]; sfx('select'); }
+  }
+  setOff(k) {
+    if (k === this.sel) { if (this.sel2 >= 0) { const s = this.sel; this.sel = this.sel2; this.sel2 = s; sfx('select'); } return; }
+    if (this.slots[k]) { this.sel2 = k; sfx('select'); }
+  }
+  // use the 2nd-hand item (fists if the 2nd hand is empty)
+  useOff(alt) {
+    this.fixOff();
+    if (this.sel2 < 0) { if (!hasEff(this, 'chicken')) this.punch(); return; }
+    const main = this.sel; this.sel = this.sel2; this.offUse = true;
+    try { this.useItem(alt); } finally { this.sel = main; this.offUse = false; this.fixOff(); }
   }
   removeSlot(i) {
     const inst = this.slots[i]; if (!inst) return;
@@ -315,6 +336,8 @@ class Player {
 
     // slot selection
     if (!locked) {
+      if (inp.offNext) this.cycleOff();
+      if (inp.offSlot >= 0) this.setOff(inp.offSlot);
       if (inp.drop && this.item()) { const it = this.item(); this.removeSlot(this.sel); floatText(this.x, this.y - this.r - 30, 'Dropped ' + it.def.name, '#bbbbbb', 13, { vy: -50 }); sfx('throw'); }
       if (inp.prev) this.cycle(-1);
       if (inp.next) this.cycle(1);
@@ -462,8 +485,11 @@ class Player {
 
     // ---- use item ----
     this.spMsgT = (this.spMsgT || 0) - dt;
+    this.fixOff();
     if (inp.altP && !locked) this.useItem(true);
     else if (inp.useP && !locked) this.useItem(!!inp.down);
+    // the 2nd hand works on its own button, also at the same time as the main hand
+    if (inp.offP && !locked) this.useOff(!!inp.down);
 
     // ---- physics ----
     const impactVy = this.vy;
@@ -845,6 +871,7 @@ class Player {
       ctx.restore();
       return;
     }
+    this.drawOff(ctx);
     if (!it) return;
     const id = it.def.id;
     ctx.save();
@@ -869,6 +896,18 @@ class Player {
       drawIcon(ctx, id, (hold.dx || 0) - (this.recoil || 0) * 20, 0, 26 * (hold.s || 1));
       if (hold.sight) { ctx.globalAlpha *= 0.55; ctx.strokeStyle = '#ff3a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(26, -2); ctx.lineTo(760, -2); ctx.stroke(); }
     }
+    ctx.restore();
+  }
+  drawOff(ctx) {
+    const off = this.sel2 >= 0 && this.sel2 !== this.sel ? this.slots[this.sel2] : null;
+    if (!off || ['wings', 'jetpack', 'pogo'].includes(off.def.id)) return;
+    const hold = HOLD[off.def.id] || {};
+    ctx.save();
+    if (off.cd > 0) ctx.globalAlpha *= 0.5;
+    ctx.translate(this.x - this.facing * (this.r * 0.55), this.y + 9 + Math.sin(G.time * 4 + 1) * 1.2);
+    ctx.scale(this.facing, 1);
+    ctx.rotate((hold.rot || 0) + 0.35 - (this.recoil2 || 0) * 2);
+    drawIcon(ctx, off.def.id, (hold.dx || 0) * 0.6, 0, 21 * (hold.s || 1));
     ctx.restore();
   }
   drawWhip(ctx) {

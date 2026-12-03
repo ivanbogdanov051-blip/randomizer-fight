@@ -30,7 +30,7 @@ function toLogical(e) {
   return { x: ((e.clientX - r.left) * dpr - VX) / VS, y: ((e.clientY - r.top) * dpr - VY) / VS };
 }
 canvas.addEventListener('mousemove', e => { const p = toLogical(e); if (Math.abs(p.x - mouse.x) + Math.abs(p.y - mouse.y) > 2 && G.state === 'play' && !(typeof TOUCH !== 'undefined' && TOUCH.on)) mouse.aim = true; mouse.x = p.x; mouse.y = p.y; mouse.moved = true; });
-canvas.addEventListener('mousedown', e => { AudioSys.init(); const p = toLogical(e); mouse.x = p.x; mouse.y = p.y; if (e.button === 0) { edges.Mouse0 = true; keys.Mouse0 = true; } if (e.button === 2) { edges.Mouse2 = true; } });
+canvas.addEventListener('mousedown', e => { AudioSys.init(); const p = toLogical(e); mouse.x = p.x; mouse.y = p.y; if (e.button === 0) { edges.Mouse0 = true; keys.Mouse0 = true; } if (e.button === 2) { edges.Mouse2 = true; } if (e.button === 1) { edges.Mouse1 = true; e.preventDefault(); } });
 window.addEventListener('mouseup', e => { if (e.button === 0) keys.Mouse0 = false; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.deltaY < 0) edges.WheelUp = true; else edges.WheelDown = true; mouse.wheel += e.deltaY; }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -481,6 +481,13 @@ function drawCard(p, x0, y0) {
   }
   ctx.restore();
   // selected item label
+  if (p.sel2 >= 0 && p.slots[p.sel2]) {
+    const sx = x0 + 12 + p.sel2 * 70, sy = y0 + 60;
+    ctx.save(); ctx.strokeStyle = '#4ae0ff'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); roundRect(ctx, sx - 2, sy - 2, 56, 56, 11); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#4ae0ff'; ctx.beginPath(); ctx.arc(sx + 50, sy + 2, 9, 0, TAU); ctx.fill();
+    ctx.font = F(12); ctx.fillStyle = '#0a1a2a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('2', sx + 50, sy + 3);
+    ctx.restore();
+  }
   const it = p.item();
   let ly = y0 + chh + 16;
   ctx.font = F(15); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
@@ -489,6 +496,11 @@ function drawCard(p, x0, y0) {
   else { label = 'Fists  ·  punch!'; col = '#bbbbbb'; }
   drawIcon(ctx, it ? it.def.id : 'fist', x0 + 20, ly, 20);
   ctx.font = F(15); ctx.textAlign = 'left'; ctx.strokeText(label, x0 + 34, ly); ctx.fillStyle = col; ctx.fillText(label, x0 + 34, ly);
+  const off = p.sel2 >= 0 ? p.slots[p.sel2] : null;
+  if (off) {
+    const ox = x0 + 44 + ctx.measureText(label).width, ol = '2nd: ' + off.def.name + (off.uses !== Infinity ? ' ×' + off.uses : '');
+    drawIcon(ctx, off.def.id, ox + 8, ly, 18); ctx.font = F(14); ctx.strokeText(ol, ox + 20, ly); ctx.fillStyle = '#4ae0ff'; ctx.fillText(ol, ox + 20, ly);
+  }
   // effects
   let ex = x0 + 10; const ey = ly + 16;
   const effs = Object.keys(p.effects);
@@ -807,22 +819,22 @@ function screenControls(ev) {
   panel(40, 86, 580, 312); panel(660, 86, 580, 312);
   ctx.font = F(22); ctx.textAlign = 'left'; ctx.fillStyle = PCOL[0]; ctx.fillText('VS BOT  (solo)', 62, 114);
   ctx.fillStyle = PCOL[0]; ctx.fillText('VS PLAYER: Player 1', 682, 114);
-  controlRows(62, 150, [['Move', ['A', 'D', '←', '→']], ['Jump', ['W', 'SPACE', '↑']], ['Drop / fast fall', ['S', '↓']], ['Use item', ['F', 'J', 'CLICK']], ['★ Special', ['G', 'K', 'R-CLICK']], ['Switch slot', ['Q', 'E', 'WHEEL']], ['Pick slot', ['1', '2', '3', '4', '5']], ['Throw away item', ['R', 'X']]]);
-  controlRows(682, 150, [['Move', ['A', 'D']], ['Jump', ['W']], ['Drop / fast fall', ['S']], ['Use item', ['F']], ['★ Special', ['G', 'S+F']], ['Switch slot', ['Q', 'E']], ['Pick slot', ['1', '2', '3', '4', '5']], ['Throw away item', ['R']]]);
+  controlRows(62, 150, [['Move', ['A', 'D', '←', '→']], ['Jump', ['W', 'SPACE', '↑']], ['Drop / fast fall', ['S', '↓']], ['Use item', ['F', 'J', 'CLICK']], ['Use 2nd hand', ['H', 'L', 'R-CLICK']], ['★ Special', ['G', 'K', 'M-CLICK']], ['Switch slot', ['Q', 'E', 'WHEEL']], ['2nd hand item', ['C', 'SHIFT+1-5']], ['Throw away item', ['R', 'X']]]);
+  controlRows(682, 150, [['Move', ['A', 'D']], ['Jump', ['W']], ['Drop / fast fall', ['S']], ['Use item', ['F']], ['Use 2nd hand', ['H']], ['★ Special', ['G', 'S+F']], ['Switch slot', ['Q', 'E']], ['2nd hand item', ['T', 'SHIFT+1-5']], ['Throw away item', ['R']]]);
   panel(660, 410, 580, 236);
   ctx.font = F(22); ctx.textAlign = 'left'; ctx.fillStyle = PCOL[1]; ctx.fillText('VS PLAYER: Player 2', 682, 436);
-  controlRows(682, 470, [['Move', ['←', '→']], ['Jump', ['↑']], ['Drop / fast fall', ['↓']], ['Use item', ['ENTER', '/', 'NUM0']], ['★ Special', ['R-SHIFT', 'NUM5']], ['Switch slot', [',', '.', 'NUM1', 'NUM2']], ['Throw away item', ['\'', 'NUM3']]]);
+  controlRows(682, 470, [['Move', ['←', '→']], ['Jump', ['↑']], ['Drop / fast fall', ['↓']], ['Use item', ['ENTER', '/', 'NUM0']], ['Use 2nd hand', [';', 'NUM6']], ['★ Special', ['R-SHIFT', 'NUM5']], ['Switch slot', [',', '.', 'NUM1', 'NUM2']], ['2nd hand item', [']', 'NUM9']], ['Throw away item', ['\'', 'NUM3']]]);
   panel(40, 410, 580, 236);
   ctx.font = F(22); ctx.fillStyle = '#ffd24a'; ctx.textAlign = 'left'; ctx.fillText('HOW TO PLAY', 62, 436);
   ctx.font = '15px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#e8ecf8';
   const tips = [
     '• Touch the golden ? LUCKY BLOCKS to get random items (5 slots max, throw away junk).',
-    '• Empty slot selected = punch with your fists.',
+    '• TWO HANDS: your next item is in your 2nd hand - use it with right-click / H (no switching!).',
     '• Knock your opponent off the map or drain their HP to take a life.',
     '• The lower your HP, the further you fly when hit!',
-    '• Many strong items have a ★ SPECIAL move: Down + Use (or G / right-click). It follows your aim and costs 2 uses on limited items.',
+    '• Strong items have a ★ SPECIAL move: Down + Use (or G / middle-click). Follows your aim, costs 2 uses.',
     '• Move the mouse to AIM (computer). On phones drag USE to aim.',
-    '• Explosions destroy brick & crate blocks (they grow back).',
+    '• Explosions break EVERY kind of block (map blocks grow back).',
     '• ESC = pause    M = mute',
   ];
   tips.forEach((t, i) => ctx.fillText(t, 62, 470 + i * 23));

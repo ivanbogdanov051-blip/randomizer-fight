@@ -291,9 +291,10 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 }
 
 const KEYMAPS = {
-  p1: { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW'], down: ['KeyS'], use: ['KeyF'], alt: ['KeyG'], prev: ['KeyQ'], next: ['KeyE'], drop: ['KeyR'], slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] },
-  p2: { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], down: ['ArrowDown'], use: ['Enter', 'NumpadEnter', 'Numpad0', 'Slash'], alt: ['ShiftRight', 'Numpad5'], prev: ['Comma', 'Numpad1'], next: ['Period', 'Numpad2'], drop: ['Quote', 'Numpad3'], slots: [] },
-  solo: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['KeyW', 'ArrowUp', 'Space'], down: ['KeyS', 'ArrowDown'], use: ['KeyF', 'KeyJ', 'Enter', 'Mouse0'], alt: ['KeyG', 'KeyK', 'Mouse2'], prev: ['KeyQ', 'WheelUp'], next: ['KeyE', 'WheelDown'], drop: ['KeyR', 'KeyX'], slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] },
+  // off = use the 2nd-hand item, offNext = change which item is in the 2nd hand (Shift + number also puts that slot there)
+  p1: { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW'], down: ['KeyS'], use: ['KeyF'], off: ['KeyH'], offNext: ['KeyT'], alt: ['KeyG'], prev: ['KeyQ'], next: ['KeyE'], drop: ['KeyR'], slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] },
+  p2: { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], down: ['ArrowDown'], use: ['Enter', 'NumpadEnter', 'Numpad0', 'Slash'], off: ['Numpad6', 'Semicolon'], offNext: ['Numpad9', 'BracketRight'], alt: ['ShiftRight', 'Numpad5'], prev: ['Comma', 'Numpad1'], next: ['Period', 'Numpad2'], drop: ['Quote', 'Numpad3'], slots: [] },
+  solo: { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['KeyW', 'ArrowUp', 'Space'], down: ['KeyS', 'ArrowDown'], use: ['KeyF', 'KeyJ', 'Enter', 'Mouse0'], off: ['KeyH', 'KeyL', 'Mouse2'], offNext: ['KeyC'], alt: ['KeyG', 'KeyK', 'Mouse1'], prev: ['KeyQ', 'WheelUp'], next: ['KeyE', 'WheelDown'], drop: ['KeyR', 'KeyX'], slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'] },
 };
 class HumanCtrl {
   constructor(map) { this.map = KEYMAPS[map]; }
@@ -301,8 +302,9 @@ class HumanCtrl {
     const m = this.map;
     const any = list => list.some(k => keys[k]);
     const anyE = list => list.some(k => ev[k]);
-    let slot = -1;
-    m.slots.forEach((k, i) => { if (ev[k]) slot = i; });
+    let slot = -1, offSlot = -1;
+    const shift = keys.ShiftLeft && m !== KEYMAPS.p2;
+    m.slots.forEach((k, i) => { if (ev[k]) { if (shift) offSlot = i; else slot = i; } });
     if (m.touch) for (let i = 0; i < 5; i++) if (ev['TSlot' + (i + 1)]) slot = i;
     // aim: mouse on computer (single-player / online keymap), drag/joystick on touch screens
     let aim = null;
@@ -311,12 +313,13 @@ class HumanCtrl {
       const wx = (mouse.x - W / 2) / G.cam.z + G.cam.x, wy = (mouse.y - H / 2) / G.cam.z + G.cam.y;
       aim = Math.atan2(wy - p.y, wx - p.x);
     }
-    if (m === KEYMAPS.solo && (ev.KeyF || ev.KeyJ || ev.Enter)) mouse.aim = false;
+    if (m === KEYMAPS.solo && (ev.KeyF || ev.KeyJ || ev.Enter || ev.KeyH || ev.KeyL)) mouse.aim = false;
     return {
       aim,
       left: any(m.left), right: any(m.right), jump: any(m.jump), down: any(m.down),
       jumpP: anyE(m.jump), downP: anyE(m.down), useP: anyE(m.use), use: any(m.use), altP: anyE(m.alt || []),
       prev: anyE(m.prev), next: anyE(m.next), drop: anyE(m.drop), slot,
+      offP: anyE(m.off || []), offNext: anyE(m.offNext || []), offSlot,
     };
   }
 }

@@ -123,6 +123,22 @@ const THEMES = {
     sky: ['#2a9ad8', '#8ad8f8', '#e8fbff'], stone: '#d8c08a', top: '#f8e8b0', topDark: '#d8c088', brick: '#8a5a3a', crate: '#a8743d', plank: '#8a5a32',
     m1: '#6ac8e8', m2: '#3aa8d8', m3: '#1a88b8', sun: '#fffbe0', cloud: '#ffffff', cloudA: 0.9, ambient: 'bubbles', fog: '#0a4a7a',
   },
+  spooky: {
+    sky: ['#0a0614', '#2a1440', '#4a2a5a'], stone: '#5a5a6a', top: '#5a7a4a', topDark: '#3a5a2a', brick: '#6a6a7a', crate: '#5a4030', plank: '#4a3a2a',
+    m1: '#2a1a3a', m2: '#1a1028', m3: '#0e0818', moon: true, stars: true, cloud: '#3a2a4a', cloudA: 0.4, ambient: 'fireflies', fog: '#2a0a3a',
+  },
+  reef: {
+    sky: ['#0a3a6a', '#1a7ab0', '#4ac0d8'], stone: '#c89a7a', top: '#ff7a9a', topDark: '#c84a6a', brick: '#ff8a5a', crate: '#a8743d', plank: '#8a6a4a',
+    m1: '#2a8ab8', m2: '#1a6a98', m3: '#0a4a78', sun: '#e8fbff', cloud: '#bff0ff', cloudA: 0.3, ambient: 'bubbles', fog: '#02203a',
+  },
+  clouds: {
+    sky: ['#8ac8ff', '#c8e4ff', '#fff6fb'], stone: '#dcdcf0', top: '#ffffff', topDark: '#d8d8ec', brick: '#f0c8e8', crate: '#ffd8a8', plank: '#e8c890',
+    m1: '#ffffff', m2: '#e8f0ff', m3: '#c8d8f0', sun: '#fff8d0', cloud: '#ffffff', cloudA: 1, ambient: 'sparkle', fog: '#6a8ac8',
+  },
+  crystal: {
+    sky: ['#0a0418', '#1a0a3a', '#3a1a5a'], stone: '#3a3050', top: '#c86bff', topDark: '#7a3aaa', brick: '#5a4a8a', crate: '#ff6ad8', plank: '#6a5a8a',
+    m1: '#2a1a4a', m2: '#1a1036', m3: '#0e0820', stars: true, cloud: '#4a2a6a', cloudA: 0.2, ambient: 'neon', fog: '#6a1aa8',
+  },
   candy: {
     sky: ['#ff8fcf', '#ffc6e6', '#fff0f8'], stone: '#9b7fd0', top: '#7ff0c8', topDark: '#3fc49a', brick: '#ff7aa8', crate: '#ffb26b', plank: '#e48a5a',
     m1: '#ffb0dc', m2: '#e690c9', m3: '#c070b0', sun: '#fffbe0', cloud: '#ffffff', cloudA: 0.9, ambient: 'sparkle', fog: '#5a2a6a',
@@ -264,6 +280,43 @@ const MAPS = [
       b.fill(25, 25, 10, 2, T.STONE); b.fill(27, 27, 6, 1, T.STONE);
       b.mplat(17, 21, 5); b.mplat(13, 17, 3); b.plat(26, 20, 8); b.plat(26, 14, 8); b.mplat(19, 10, 3); b.mplat(2, 9, 3);
       b.mfill(14, 21, 1, 1, T.CRATE); b.fill(29, 23, 2, 2, T.CRATE);
+    },
+  },
+  {
+    name: 'Haunted Graveyard', theme: 'spooky', spawns: [[6, 23], [53, 23]],
+    build(b) {
+      b.mfill(2, 23, 11, 3, T.STONE); b.mfill(4, 26, 7, 1, T.STONE); b.mfill(9, 21, 1, 2, T.BRICK); b.mfill(12, 22, 1, 1, T.BRICK);
+      b.fill(22, 25, 16, 3, T.STONE); b.fill(24, 28, 12, 1, T.STONE);
+      b.fill(23, 20, 2, 5, T.BRICK); b.fill(35, 20, 2, 5, T.BRICK); b.fill(23, 19, 14, 1, T.STONE); b.fill(29, 23, 2, 2, T.CRATE);
+      b.mplat(15, 21, 5); b.mplat(6, 17, 5); b.mplat(16, 14, 4); b.plat(27, 14, 6); b.mplat(3, 12, 3); b.mplat(21, 9, 3);
+    },
+  },
+  {
+    name: 'Coral Reef', theme: 'reef', spawns: [[8, 22], [51, 22]],
+    build(b) {
+      b.mfill(4, 22, 9, 2, T.STONE); b.mfill(6, 24, 5, 2, T.STONE); b.mfill(7, 26, 3, 1, T.STONE);
+      b.fill(25, 26, 10, 2, T.STONE); b.fill(27, 28, 6, 1, T.STONE); b.fill(29, 22, 2, 4, T.BRICK);
+      b.mfill(17, 22, 2, 3, T.BRICK); b.mfill(16, 25, 4, 1, T.STONE);
+      b.mplat(12, 18, 4); b.mplat(19, 16, 4); b.plat(26, 17, 8); b.mplat(5, 15, 4); b.mplat(14, 11, 4); b.plat(27, 9, 6);
+      b.mfill(11, 21, 1, 1, T.CRATE);
+    },
+  },
+  {
+    name: 'Cloud Kingdom', theme: 'clouds', spawns: [[9, 21], [50, 21]],
+    build(b) {
+      b.mfill(5, 21, 9, 2, T.STONE); b.mfill(7, 23, 5, 1, T.STONE);
+      b.fill(24, 24, 12, 2, T.STONE); b.fill(26, 26, 8, 1, T.STONE); b.fill(24, 20, 2, 4, T.BRICK); b.fill(34, 20, 2, 4, T.BRICK); b.fill(29, 22, 2, 2, T.CRATE);
+      b.mplat(16, 22, 4); b.mplat(19, 18, 4); b.plat(27, 17, 6); b.mplat(10, 16, 4); b.mplat(3, 12, 4); b.mplat(14, 11, 3); b.plat(26, 11, 8); b.mplat(21, 7, 3);
+    },
+  },
+  {
+    name: 'Crystal Caves', theme: 'crystal', spawns: [[6, 24], [53, 24]],
+    build(b) {
+      b.mfill(2, 24, 10, 3, T.STONE); b.mfill(4, 27, 6, 1, T.STONE);
+      b.fill(20, 26, 20, 2, T.STONE); b.fill(22, 28, 16, 1, T.STONE);
+      b.fill(10, 3, 40, 2, T.STONE); b.mfill(10, 5, 3, 2, T.STONE); b.mfill(18, 5, 1, 3, T.BRICK); b.fill(29, 5, 2, 2, T.BRICK);
+      b.mfill(9, 23, 1, 1, T.CRATE); b.fill(29, 24, 2, 2, T.CRATE);
+      b.mplat(13, 21, 5); b.mplat(6, 17, 4); b.mplat(17, 15, 5); b.plat(26, 19, 8); b.plat(27, 12, 6); b.mplat(12, 10, 4);
     },
   },
 ];

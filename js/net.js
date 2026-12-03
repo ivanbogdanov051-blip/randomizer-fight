@@ -207,10 +207,10 @@ function sendGuest(g, m) {
 }
 class RemoteCtrl {
   constructor() { this.held = {}; this.ev = {}; this.aim = null; }
-  push(m) { this.held = m.h || {}; this.aim = m.a === undefined ? null : m.a; const e = m.e || {}; for (const k in e) { if (k === 'slot') this.ev.slot = e.slot; else if (e[k]) this.ev[k] = true; } }
+  push(m) { this.held = m.h || {}; this.aim = m.a === undefined ? null : m.a; const e = m.e || {}; for (const k in e) { if (k === 'slot' || k === 'offSlot') this.ev[k] = e[k]; else if (e[k]) this.ev[k] = true; } }
   read() {
     const h = this.held, e = this.ev; this.ev = {};
-    return { aim: this.aim, left: !!h.l, right: !!h.r, jump: !!h.j, down: !!h.d, use: !!h.u, jumpP: !!e.jumpP, useP: !!e.useP, altP: !!e.altP, prev: !!e.prev, next: !!e.next, drop: !!e.drop, slot: e.slot !== undefined ? e.slot : -1 };
+    return { aim: this.aim, left: !!h.l, right: !!h.r, jump: !!h.j, down: !!h.d, use: !!h.u, jumpP: !!e.jumpP, useP: !!e.useP, altP: !!e.altP, offP: !!e.offP, offNext: !!e.offNext, prev: !!e.prev, next: !!e.next, drop: !!e.drop, slot: e.slot !== undefined ? e.slot : -1, offSlot: e.offSlot !== undefined ? e.offSlot : -1 };
   }
 }
 class NullCtrl { read() { return {}; } }
@@ -248,7 +248,7 @@ function snapshot(withTiles) {
         i: p.i, n: p.name, c: p.color, hh: p.hat || 0, pt: p.pat || 0, b: p.isBot ? 1 : 0, aq: g ? g.ack || 0 : 0, pg: g ? g.ping : 0,
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.facing, hp: r1(p.hp),
         am: aimOn(p) ? Math.round(p.aimA * 100) / 100 : null,
-        d: p.dead ? 1 : 0, inv: r1(p.invuln), sel: p.sel, og: p.onGround ? 1 : 0, kt: r1(p.knockT), ch: r1(p.channel), sl: p.slam ? 1 : 0,
+        d: p.dead ? 1 : 0, inv: r1(p.invuln), sel: p.sel, s2: p.sel2, og: p.onGround ? 1 : 0, kt: r1(p.knockT), ch: r1(p.channel), sl: p.slam ? 1 : 0,
         ds: p.dash ? p.dash.kind || 1 : 0, gr: p.grapple ? [Math.round(p.grapple.x), Math.round(p.grapple.y)] : 0, sq: [r1(p.sqx), r1(p.sqy)], sp: r1(p.spin),
         s: p.slots.map(it => it ? [it.def.id, it.uses === Infinity ? -1 : it.uses, r1(it.cd), it.data.energy !== undefined ? Math.round(it.data.energy) : it.data.fuel !== undefined ? r1(it.data.fuel) : it.data.out ? 1 : 0, it.diamond ? 1 : 0, it.altCd > 0 ? r1(it.altCd) : 0] : 0),
         ef: Object.keys(p.effects).map(n => [n, r1(p.effects[n].t), r1(p.effects[n].max)]),
@@ -316,19 +316,20 @@ function clientStep(dt, ev) {
   const me = localP();
   // read & send local input
   const inp = me ? NET.localCtrl.read(me, ev, dt) : {};
-  for (const k of ['jumpP', 'useP', 'altP', 'prev', 'next', 'drop']) if (inp[k]) NET.acc[k] = true;
-  if (inp.useP || inp.altP) NET.lastAim = inp.aim === undefined || inp.aim === null ? null : Math.round(inp.aim * 100) / 100;
+  for (const k of ['jumpP', 'useP', 'altP', 'offP', 'offNext', 'prev', 'next', 'drop']) if (inp[k]) NET.acc[k] = true;
+  if (inp.offSlot >= 0) NET.acc.offSlot = inp.offSlot;
+  if (inp.useP || inp.altP || inp.offP) NET.lastAim = inp.aim === undefined || inp.aim === null ? null : Math.round(inp.aim * 100) / 100;
   if (me) me.aimA = inp.aim === undefined ? null : inp.aim;
   if (inp.slot >= 0) NET.acc.slot = inp.slot;
   const mv = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
   NET.sendT -= dt;
-  if (NET.sendT <= 0 || NET.acc.jumpP || NET.acc.useP || NET.acc.altP) {
+  if (NET.sendT <= 0 || NET.acc.jumpP || NET.acc.useP || NET.acc.altP || NET.acc.offP) {
     const gap = 1 / 30 - Math.min(0, NET.sendT);
     NET.sendT = 1 / 30;
     const n = ++NET.inSeq;
     const am = { t: 'in', n, h: { l: inp.left ? 1 : 0, r: inp.right ? 1 : 0, j: inp.jump ? 1 : 0, d: inp.down ? 1 : 0, u: inp.use ? 1 : 0 }, e: NET.acc };
     if (inp.aim !== null && inp.aim !== undefined) am.a = Math.round(inp.aim * 100) / 100;
-    if ((NET.acc.useP || NET.acc.altP) && NET.lastAim !== undefined && NET.lastAim !== null) am.a = NET.lastAim;
+    if ((NET.acc.useP || NET.acc.altP || NET.acc.offP) && NET.lastAim !== undefined && NET.lastAim !== null) am.a = NET.lastAim;
     netSendHost(am);
     NET.hist.push({ n, mv, jump: !!NET.acc.jumpP, dt: Math.min(0.1, gap), at: G.time });
     if (NET.hist.length > 90) NET.hist.shift();
@@ -408,7 +409,7 @@ function applySnapshot(s) {
     const wasDead = p.dead;
     if (p.i !== NET.myPid) p.aimA = q.am === undefined ? null : q.am;
     p.tx = q.x; p.ty = q.y; p.vx = q.vx; p.vy = q.vy; p.facing = q.f; p.hp = q.hp; p.lives = 1; p.maxLives = 0;
-    p.dead = !!q.d; p.invuln = q.inv; p.sel = q.sel; p.onGround = !!q.og; p.knockT = q.kt; p.channel = q.ch; p.slam = !!q.sl;
+    p.dead = !!q.d; p.invuln = q.inv; p.sel = q.sel; p.sel2 = q.s2 === undefined ? -1 : q.s2; p.onGround = !!q.og; p.knockT = q.kt; p.channel = q.ch; p.slam = !!q.sl;
     p.dash = q.ds ? { kind: q.ds } : null; p.grapple = q.gr ? { x: q.gr[0], y: q.gr[1] } : null;
     p.sqx = q.sq[0]; p.sqy = q.sq[1]; p.spin = q.sp;
     if (wasDead && !p.dead) { p.x = q.x; p.y = q.y; p.spawnFx(); if (p.i === NET.myPid) NET.hist = []; }

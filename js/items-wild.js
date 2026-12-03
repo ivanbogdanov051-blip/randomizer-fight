@@ -220,5 +220,111 @@ Object.assign(HOLD, {
   airhorn: { dx: 6, s: 0.9 }, chainsaw: { dx: 8, s: 1.15 }, doublebarrel: { dx: 8, s: 1.15, gun: 1 }, frostbow: { s: 1.1, gun: 1 }, balllightning: { s: 0.85 },
   spikeball: { s: 0.85 }, warhorn: { s: 0.9 }, voidbow: { s: 1.1, gun: 1 }, sandstorm: { s: 0.85 }, cryocannon: { dx: 8, s: 1.15, gun: 1 }, dragonegg: { s: 0.85 },
 });
+
+// ======================= 6 MORE MYTHICS =======================
+defItem('midas', {
+  name: 'Midas Gauntlet', rarity: 'M', cd: 0.7, desc: 'Infinite. A golden beam (9) that turns enemies to GOLD for a moment (they freeze).', ai: { t: 'shoot', range: 900, dy: 50 },
+  use(p) {
+    const h = aimOrigin(p), v = aimVec(p); sfx('laser'); sfx('pickup');
+    const L = hitLine(p, h.x, h.y, v.x, v.y, 950, 14, e => { hurt(e, 9, p, v.x * 350, -200); addEffect(e, 'frozen', 0.8); floatText(e.x, e.y - e.r - 26, 'GOLD!', '#ffd24a', 20); burst(e.x, e.y, 14, { type: 'star', speed: [80, 260], color: ['#fff6b0', '#ffd24a', '#ffffff'], glow: true }); });
+    fxObj(0.3, function (ctx) { const k = this.t / this.t0; beam(ctx, h.x, h.y, h.x + v.x * L, h.y + v.y * L, '#ffd24a', 9 * k); });
+    return true;
+  },
+  alt: {
+    name: 'Gold Rush', cd: 6, desc: '8 giant gold coins crash down around the enemy (7 each).', ai: { t: 'auto', range: 1000 },
+    use(p) {
+      const e = nearestFoe(p, 1300); if (!e) return false; sfx('pickup'); sfx('buzz');
+      for (let k = 0; k < 8; k++) skyStrike(p, e.x + rand(-170, 170), 0.3 + k * 0.1, 60, 7, { r: 14, destroy: false, trail: ['#fff6b0', '#ffd24a'], draw: (ctx, o) => { glow(ctx, o.x, o.y, 30, '#ffd24a', 0.7); ctx.save(); ctx.translate(o.x, o.y); ctx.scale(Math.cos(G.time * 12), 1); ball(ctx, 0, 0, 14, '#fff6b0', '#c8961a'); ctx.restore(); } });
+      return true;
+    },
+  },
+});
+defItem('necro', {
+  name: 'Necromancer Staff', rarity: 'M', cd: 0.6, desc: 'Infinite. Fires 3 homing soul skulls (5 each + poison).', ai: { t: 'shoot', range: 900, dy: 120 },
+  use(p) {
+    sfx('whoosh'); const h = p.handPos();
+    for (const a of [-0.3, 0, 0.3]) proj({ x: h.x, y: h.y, vx: Math.cos(a) * 560 * p.facing, vy: Math.sin(a) * 560, r: 8, owner: p, life: 2.2, hitTiles: false,
+      preUpdate(dt) { if (this.age > 0.2) { const e = nearestFoe(this.owner, 1100); if (e) steer(this, e.x, e.y, 5.5, 640, dt); } },
+      onHit(e) { hurt(e, 5, this.owner, Math.sign(this.vx || 1) * 220, -150); addEffect(e, 'poison', 2, { src: this.owner }); burst(this.x, this.y, 10, { type: 'smoke', speed: [60, 200], color: ['#8aff8a', '#2a5a2a'], shrink: false, alpha: 0.7 }); },
+      trail() { P({ x: this.x, y: this.y, vx: 0, vy: -20, life: 0.35, size: rand(3, 6), color: pick(['#8aff8a', '#3ad85a']), glow: true }); },
+      draw(ctx) { glow(ctx, this.x, this.y, 20, '#6aff6a', 0.8); ctx.save(); ctx.translate(this.x, this.y); ctx.fillStyle = '#e8f0e0'; ctx.beginPath(); ctx.arc(0, -1, 7, 0, TAU); ctx.fill(); ctx.fillRect(-4, 3, 8, 5); ctx.fillStyle = '#1a3a1a'; ctx.beginPath(); ctx.arc(-2.6, -1, 2, 0, TAU); ctx.arc(2.6, -1, 2, 0, TAU); ctx.fill(); ctx.restore(); } });
+    return true;
+  },
+  alt: {
+    name: 'Raise the Dead', cd: 8, desc: '3 zombies rise from the ground and fight FOR you for 12 seconds.', ai: { t: 'auto', range: 800 },
+    use(p) {
+      sfx('buzz'); shake(6);
+      for (let k = 0; k < 3; k++) { const m = spawnMob('zombie', p.x + (k - 1) * 60, p.y - 20, p); m.owner = p; m.ownerCol = p.color; m.t = 12; burst(m.x, m.y + 16, 12, { type: 'square', speed: [80, 260], angle: -Math.PI / 2, spread: 1, size: [3, 6], color: ['#5a4030', '#3a2a1a'], grav: 1200 }); }
+      return true;
+    },
+  },
+});
+defItem('glaive', {
+  name: 'Vortex Glaive', rarity: 'M', cd: 0.6, desc: 'Infinite. A huge spinning glaive that flies out and back, cutting through everything (12 each way).', ai: { t: 'shoot', range: 550, dy: 80 },
+  use(p) { sfx('slash'); sfx('whoosh'); boomer(p, { dmg: 12, r: 24, speed: 1000, icon: 'glaive', size: 64, glow: '#6af0ff', kb: 480, trail: ['#6af0ff', '#ffffff', '#c86bff'] }); return true; },
+  alt: {
+    name: 'Blade Orbit', cd: 7, desc: '3 glaives circle around you for 4 seconds, cutting anyone close (6 per hit).', ai: { t: 'auto', range: 140 },
+    use(p) {
+      sfx('slash'); sfx('power');
+      addObj({ owner: p, t: 4, layer: 2, hits: new Map(), ang: 0,
+        update(dt) {
+          const o = this.owner; if (o.dead) return false; this.t -= dt; this.ang += dt * 7; tickHits(this.hits, dt);
+          for (let k = 0; k < 3; k++) {
+            const a = this.ang + k * TAU / 3, x = o.x + Math.cos(a) * 82, y = o.y + Math.sin(a) * 82;
+            for (const e of foes(o)) if (!this.hits.has(e) && dist(e.x, e.y, x, y) < e.r + 22) { this.hits.set(e, 0.35); hurt(e, 6, o, Math.sign(e.x - o.x || 1) * 420, -260); sfx('slash'); }
+            if (G.mobs) for (const m of G.mobs) if (!this.hits.has(m) && mobHostileTo(m, o) && dist(m.x, m.y, x, y) < m.r + 22) { this.hits.set(m, 0.35); mobHurt(m, 6, o, Math.sign(m.x - o.x || 1) * 420, -260); }
+          }
+          return this.t > 0;
+        },
+        draw(ctx) { const o = this.owner; for (let k = 0; k < 3; k++) { const a = this.ang + k * TAU / 3, x = o.x + Math.cos(a) * 82, y = o.y + Math.sin(a) * 82; glow(ctx, x, y, 30, '#6af0ff', 0.6); drawIcon(ctx, 'glaive', x, y, 44, this.ang * 3); } } });
+      return true;
+    },
+  },
+});
+defItem('aegis', {
+  name: 'Aegis Shield', rarity: 'M', cd: 0.7, desc: 'Infinite. Charge behind a holy shield: rams enemies (12) and bounces every shot back.', ai: { t: 'move', range: 280 },
+  use(p) { sfx('shield'); sfx('whoosh'); addEffect(p, 'mirror', 0.45); p.dash = { t: 0.25, speed: 1050, dmg: 12, kb: 950, kind: 'bash', hits: [] }; burst(p.x, p.y, 12, { type: 'star', speed: [80, 220], color: ['#fff6b0', '#ffffff'], glow: true }); return true; },
+  alt: {
+    name: 'Bulwark', cd: 8, desc: 'For 3 seconds: a shield blocks all damage AND every shot bounces back.', ai: { t: 'buff', eff: 'shield', range: 600 },
+    use(p) { sfx('shield'); sfx('power'); addEffect(p, 'shield', 3); addEffect(p, 'mirror', 3); P({ type: 'ring', x: p.x, y: p.y, size: 10, grow: 90, lw: 8, life: 0.45, color: '#fff6b0', glow: true }); floatText(p.x, p.y - p.r - 36, 'BULWARK!', '#fff6b0', 24); return true; },
+  },
+});
+// picks the same "random" mythic on the host and when an online guest replays the move
+function chaosPick(p, alt) {
+  const list = ITEM_LIST.filter(d => d.rarity === 'M' && d.id !== 'chaosdice' && (alt ? d.alt : d.use));
+  const seed = Math.abs(Math.round(p.x) * 31 + Math.round(p.y) * 17 + Math.round(p.vx || 0) * 7 + (alt ? 3 : 0));
+  return list[seed % list.length];
+}
+defItem('chaosdice', {
+  name: 'Chaos Dice', rarity: 'M', cd: 0.8, desc: 'Infinite. Roll the dice: fires the attack of a RANDOM mythic item!', ai: { t: 'shoot', range: 600, dy: 80 },
+  use(p, inst) { const d = chaosPick(p, false); floatText(p.x, p.y - p.r - 34, '🎲 ' + d.name, rbCol(G.time), 16); sfx('lucky'); rbBurst(p.x, p.y, 10); return d.use(p, newInst(d)) !== false; },
+  alt: {
+    name: 'Chaos Roll', cd: 7, desc: 'Roll for a RANDOM mythic special move!', ai: { t: 'auto', range: 500 },
+    use(p) { const d = chaosPick(p, true); floatText(p.x, p.y - p.r - 34, '🎲 ★ ' + d.alt.name, rbCol(G.time), 18); sfx('lucky'); rbBurst(p.x, p.y, 20); return d.alt.use(p, newInst(d)) !== false; },
+  },
+});
+defItem('abyss', {
+  name: 'Abyss Tome', rarity: 'M', cd: 0.7, desc: 'Infinite. Dark tentacles burst out of the ground in front of you (9) and grab enemies.', ai: { t: 'shoot', range: 380, dy: 60 },
+  use(p) { sfx('buzz'); groundSpikes(p, 5, 60, 9, ['#c86bff', '#5a1a8a', '#1a0a2a'], e => addEffect(e, 'trapped', 0.6, { x: e.x })); return true; },
+  alt: {
+    name: 'Abyss Grasp', cd: 7, desc: 'A giant tentacle rises under the enemy (or where you aim): grabs them for 2s (15).', ai: { t: 'auto', range: 900 },
+    use(p) {
+      const e0 = nearestFoe(p, 1200); if (!e0) return false; sfx('buzz'); sfx('snap'); shake(8);
+      const x = e0.x, g0 = groundBelow(x, e0.y - 100, 700), gy = g0 === null ? e0.y + 40 : g0;
+      for (const e of foes(p)) if (Math.abs(e.x - x) < 70 + e.r && e.y > gy - 220 && e.y < gy + 20) { hurt(e, 15, p, 0, -200); addEffect(e, 'trapped', 2, { x: e.x }); }
+      if (G.mobs) for (const m of G.mobs) if (mobHostileTo(m, p) && Math.abs(m.x - x) < 70 + m.r && m.y > gy - 220) mobHurt(m, 15, p, 0, -200);
+      burst(x, gy, 24, { type: 'square', speed: [120, 400], angle: -Math.PI / 2, spread: 1, size: [3, 7], color: ['#5a1a8a', '#1a0a2a'], grav: 1300 });
+      fxObj(2, function (ctx) {
+        const k = Math.min(1, (this.t0 - this.t) * 5) * Math.min(1, this.t * 3), h = 200 * k;
+        ctx.save(); ctx.lineCap = 'round';
+        for (const [w, c] of [[30, '#2a0a3a'], [20, '#7a2aaa'], [8, '#c86bff']]) { ctx.strokeStyle = c; ctx.lineWidth = w * (0.6 + 0.4 * k); ctx.beginPath(); ctx.moveTo(x, gy); for (let i = 1; i <= 10; i++) { const t = i / 10; ctx.lineTo(x + Math.sin(t * 5 + G.time * 4) * 26 * t, gy - h * t); } ctx.stroke(); }
+        for (let i = 2; i < 10; i += 2) { const t = i / 10; ctx.fillStyle = '#e8c8ff'; ctx.beginPath(); ctx.arc(x + Math.sin(t * 5 + G.time * 4) * 26 * t + 8, gy - h * t, 3, 0, TAU); ctx.fill(); }
+        ctx.restore();
+      });
+      return true;
+    },
+  },
+});
+Object.assign(HOLD, { midas: { s: 1 }, necro: { rot: -0.3, s: 1.25 }, glaive: { s: 1.05 }, aegis: { s: 1.05 }, chaosdice: { s: 0.8 }, abyss: { s: 0.9 } });
 // the new specials get the same longer cooldowns as the rest
 for (const d of ITEM_LIST) if (d.alt && !d.alt.cdScaled) { d.alt.cdScaled = true; d.alt.cd = Math.max(8, Math.round(d.alt.cd * 1.8)); }

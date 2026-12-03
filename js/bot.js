@@ -137,8 +137,14 @@ class BotCtrl {
       f.t -= dt;
       if (f.t <= 0 || (f.slot >= 0 && !p.slots[f.slot] && !f.punch)) this.fire = null;
       else {
-        inp.slot = f.slot;
+        if (!(f.slot === p.sel2 && f.slot !== p.sel)) inp.slot = f.slot;
         if (f.face && p.facing !== f.face) { inp.left = f.face < 0; inp.right = f.face > 0; }
+        else if (f.slot === p.sel2 && f.slot !== p.sel && !f.punch) {
+          // the item is already in the 2nd hand: no need to switch
+          inp.offP = true; inp.down = !!f.alt;
+          if (f.alt) { const t = this.targetOf(p); if (t) { inp.aim = Math.atan2(t.y - p.y, t.x - p.x) + rand(-1, 1) * this.d.miss * 0.45; inp.botAim = true; } }
+          this.fire = null;
+        }
         else if (p.sel === f.slot) {
           if (f.alt) {
             inp.altP = true;

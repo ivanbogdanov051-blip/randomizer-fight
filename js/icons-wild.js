@@ -117,3 +117,54 @@ ip('babydragon', g => {
   g.beginPath(); g.ellipse(-4, 14, 14, 10, 0, 0, TAU); g.fillStyle = 'rgba(255,240,180,0.8)'; g.fill();
   strokeShape(g, c => { c.moveTo(-26, 16); c.quadraticCurveTo(-44, 20, -44, 6); }, '#4ac84a', 6);
 });
+// ---------- mythic set 4 ----------
+ip('midas', g => {
+  rr(g, -30, -20, 56, 46, 14, lg(g, -30, -20, 26, 26, ['#fff6b0', '#ffd24a', '#a8741a']));
+  for (let k = 0; k < 4; k++) rr(g, -28 + k * 14, -40, 12, 26, 6, lg(g, 0, -40, 0, -14, ['#fff6b0', '#e8a81a']));
+  rr(g, -42, -6, 16, 26, 7, lg(g, -42, 0, -26, 0, ['#ffd24a', '#a8741a']));
+  rr(g, -24, 24, 44, 14, 5, lg(g, 0, 24, 0, 38, ['#c8961a', '#7a5010']));
+  circ(g, 30, -30, 13, rg(g, 30, -30, 13, ['#ffffff', '#ffd24a', '#c8961a']));
+  g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#8a5a0a'; g.fillText('$', 30, -29);
+  circ(g, -2, 4, 7, rg(g, -2, 4, 7, ['#ffffff', '#ff4a6a', '#8a0a2a']), false);
+});
+ip('necro', g => {
+  g.save(); g.rotate(-0.35);
+  rr(g, -4, -14, 8, 66, 4, lg(g, -4, 0, 4, 0, ['#5a4a3a', '#2a1a0a']));
+  g.restore();
+  g.beginPath(); g.arc(10, -30, 20, 0, TAU); paintPath(g, rg(g, 6, -36, 22, ['#ffffff', '#e8f0e0', '#a8b8a0']), true, 6);
+  rr(g, 0, -16, 20, 12, 3, '#d8e0d0');
+  circ(g, 3, -31, 5.5, '#1a3a1a', false); circ(g, 17, -31, 5.5, '#1a3a1a', false);
+  circ(g, 3, -31, 2.5, '#6aff6a', false); circ(g, 17, -31, 2.5, '#6aff6a', false);
+  for (let k = 0; k < 4; k++) line(g, [[3 + k * 5, -16], [3 + k * 5, -10]], '#5a6a5a', 1.5, false);
+  for (const [x, y] of [[-26, -40], [36, -2]]) circ(g, x, y, 5, rgba('#6aff6a', 0.8), false);
+});
+ip('glaive', g => {
+  for (let k = 0; k < 2; k++) {
+    g.save(); g.rotate(k * Math.PI);
+    g.beginPath(); g.moveTo(8, -8); g.quadraticCurveTo(46, -40, 30, 10); g.quadraticCurveTo(28, -10, 8, 8); g.closePath();
+    paintPath(g, lg(g, 8, -40, 46, 10, ['#ffffff', '#6af0ff', '#2a6ad8']), true, 6);
+    g.restore();
+  }
+  circ(g, 0, 0, 13, rg(g, 0, 0, 13, ['#ffffff', '#c86bff', '#4a1a8a']));
+  circ(g, 0, 0, 5, '#ffffff', false);
+});
+ip('aegis', g => {
+  g.beginPath(); g.moveTo(0, -46); g.quadraticCurveTo(38, -40, 38, -12); g.quadraticCurveTo(36, 26, 0, 46); g.quadraticCurveTo(-36, 26, -38, -12); g.quadraticCurveTo(-38, -40, 0, -46); g.closePath();
+  paintPath(g, lg(g, -38, -46, 38, 46, ['#fff6b0', '#ffd24a', '#a8741a']), true, 7, [-38, -46, 76, 92]);
+  g.beginPath(); g.moveTo(0, -34); g.quadraticCurveTo(26, -30, 26, -10); g.quadraticCurveTo(24, 18, 0, 34); g.quadraticCurveTo(-24, 18, -26, -10); g.quadraticCurveTo(-26, -30, 0, -34); g.closePath();
+  paintPath(g, lg(g, 0, -34, 0, 34, ['#ffffff', '#c8d8ff', '#6a7ad8']), false);
+  starPath(g, 0, 0, 16, 6, 5); paintPath(g, rg(g, 0, 0, 16, ['#ffffff', '#fff6b0', '#ffd24a']), false);
+});
+ip('chaosdice', g => {
+  rr(g, -34, -34, 68, 68, 14, lg(g, -34, -34, 34, 34, ['#ff6a9a', '#ffd24a', '#6ad8ff', '#c86bff']));
+  rr(g, -26, -26, 52, 52, 10, 'rgba(255,255,255,0.18)', false);
+  for (const [x, y] of [[-16, -16], [16, -16], [0, 0], [-16, 16], [16, 16]]) circ(g, x, y, 6, '#ffffff', false);
+  for (const [x, y] of [[-40, -42], [40, 38]]) { starPath(g, x, y, 7, 2.5, 4, 0); paintPath(g, '#ffffff', false); }
+});
+ip('abyss', g => {
+  rr(g, -36, -42, 66, 84, 8, lg(g, -36, 0, 30, 0, ['#3a1a5a', '#1a0a2a', '#2a0a3a']));
+  rr(g, 24, -38, 12, 76, 4, lg(g, 24, 0, 36, 0, ['#e8e0d0', '#b8b0a0']));
+  g.beginPath(); g.ellipse(-4, 0, 18, 12, 0, 0, TAU); paintPath(g, rg(g, -4, 0, 18, ['#ffffff', '#c86bff', '#4a1a8a']), false);
+  circ(g, -4, 0, 6, '#0a0010', false); circ(g, -2, -2, 2, '#ffffff', false);
+  for (const [x, y, a] of [[-30, -36, 0.5], [-30, 36, -0.5]]) strokeShape(g, c => { c.moveTo(x, y); c.quadraticCurveTo(x - 14, y - 14 * Math.sign(a), x - 6, y - 26 * Math.sign(a)); }, '#c86bff', 4, false);
+});
