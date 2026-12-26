@@ -1,0 +1,13 @@
+{
+  "name": "randomizer-fight",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build-arena.mjs",
+    "test": "node tools/build-arena.mjs --check && node tests/arena.test.mjs",
+    "release": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

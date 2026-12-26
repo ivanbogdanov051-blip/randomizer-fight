@@ -15,9 +15,20 @@ const PATTERNS = [
   { id: '', name: 'Plain' }, { id: 'stripes', name: 'Stripes' }, { id: 'spots', name: 'Spots' }, { id: 'stars', name: 'Stars' }, { id: 'checker', name: 'Checker' },
   { id: 'camo', name: 'Camo' }, { id: 'gold', name: 'Gold' }, { id: 'galaxy', name: 'Galaxy' }, { id: 'rainbow', name: 'Rainbow' },
 ];
-const CUST = { preview: null, nameFocus: false };
+const CUST = { preview: null, nameFocus: false, input: null };
+const NAME_BOX = { x: 470, y: 132, w: 360, h: 46 };
+// where the look is kept: IU Arena's storage inside the Arena, this browser's localStorage everywhere else
+const STORE = { last: null, touched: false, timer: null };
+const iuStorage = () => (globalThis.IUArena && globalThis.IUArena.storage) || null;
 (function loadProfile() {
-  try { const s = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('rf_profile')) || 'null'); if (s) Object.assign(PROFILE, cleanProfile(s)); } catch (e) { }
+  const use = text => {
+    try { const s = JSON.parse(text || 'null'); if (s && !STORE.touched) { Object.assign(PROFILE, cleanProfile(s)); STORE.last = profileJson(); } } catch (e) { }
+  };
+  try {
+    const iu = iuStorage(), v = iu ? iu.getItem('progress.v1') : localStorage.getItem('rf_profile');
+    STORE.last = profileJson();
+    if (v && typeof v.then === 'function') v.then(use, () => { }); else use(v);
+  } catch (e) { }
 })();
 function cleanProfile(s) {
   const o = {};
@@ -27,7 +38,23 @@ function cleanProfile(s) {
   if (s && PATTERNS.some(h => h.id === s.pat)) o.pat = s.pat;
   return o;
 }
-function saveProfile() { try { localStorage.setItem('rf_profile', JSON.stringify(PROFILE)); } catch (e) { } }
+function profileJson() { return JSON.stringify(iuStorage() ? Object.assign({ v: 1 }, PROFILE) : PROFILE); }
+function profileText() { const c = cleanProfile(PROFILE); return [c.name || 'PLAYER', c.color, c.hat, c.pat].join('|'); }
+// only real changes are written, so an old tab that is just looking never overwrites a newer look
+function saveProfile() {
+  if (profileJson() === STORE.last) return;
+  STORE.touched = true;
+  if (!iuStorage()) { storeProfile(); return; }
+  if (!STORE.timer) STORE.timer = setTimeout(storeProfile, 400); // dragging the color slider changes it every frame
+}
+async function storeProfile(force) {
+  clearTimeout(STORE.timer); STORE.timer = null;
+  const json = profileJson(), iu = iuStorage();
+  if (json === STORE.last && force !== true) return true;
+  STORE.last = json;
+  try { if (iu) await iu.setItem('progress.v1', json); else localStorage.setItem('rf_profile', json); return true; } catch (e) { STORE.last = null; return false; }
+}
+window.addEventListener('pagehide', () => { if (STORE.timer) storeProfile(); });
 function hslHex(h, s, l) {
   s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, '0');
@@ -171,6 +198,26 @@ function drawHat(ctx, id, r, f) {
 }
 
 // ---------- the CUSTOMIZE screen ----------
+// phones: a see-through text field lies on the nickname box, so tapping it opens the phone's keyboard
+// (a browser dialog would be blocked when the game runs inside another page)
+function placeNameInput() {
+  const show = G.state === 'custom' && TOUCH.on;
+  let el = CUST.input;
+  if (!show) { if (el && el.style.display !== 'none') { el.blur(); el.style.display = 'none'; } return; }
+  if (!el) {
+    el = CUST.input = document.createElement('input');
+    el.type = 'text'; el.maxLength = 12; el.autocomplete = 'off'; el.spellcheck = false; el.setAttribute('aria-label', 'Nickname');
+    el.style.cssText = 'position:fixed;margin:0;padding:0;border:0;opacity:0.01;font-size:16px;background:transparent;color:transparent;';
+    for (const t of ['keydown', 'keyup']) el.addEventListener(t, e => { e.stopPropagation(); if (e.key === 'Enter') el.blur(); });
+    el.addEventListener('input', () => { PROFILE.name = el.value.toUpperCase().replace(/[^A-Z0-9 _\-!?.]/g, '').slice(0, 12); saveProfile(); });
+    el.addEventListener('blur', () => { el.value = PROFILE.name; });
+    document.body.appendChild(el);
+  }
+  if (el.style.display !== 'block') { el.style.display = 'block'; el.value = PROFILE.name; }
+  const r = canvas.getBoundingClientRect(), k = r.width / canvas.width, b = NAME_BOX;
+  el.style.left = r.left + (VX + b.x * VS) * k + 'px'; el.style.top = r.top + (VY + b.y * VS) * k + 'px';
+  el.style.width = b.w * VS * k + 'px'; el.style.height = b.h * VS * k + 'px';
+}
 function previewPlayer() {
   if (!CUST.preview) { CUST.preview = new Player(0, { name: PROFILE.name, color: PROFILE.color, ctrl: new NullCtrl(), lives: 1 }); CUST.preview.noTag = true; }
   const p = CUST.preview;
@@ -212,17 +259,13 @@ function screenCustom(ev) {
   const X = 470;
   ctx.textAlign = 'left'; ctx.font = F(20); ctx.fillStyle = '#ffffff';
   ctx.fillText('NICKNAME', X, 120);
-  ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(ctx, X, 132, 360, 46, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; roundRect(ctx, NAME_BOX.x, NAME_BOX.y, NAME_BOX.w, NAME_BOX.h, 10); ctx.fill();
   ctx.strokeStyle = PROFILE.color; ctx.lineWidth = 2.5; ctx.stroke();
   ctx.font = F(26); ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'middle';
   const cur = Math.floor(t * 2) % 2 === 0 ? '|' : '';
   ctx.fillText(PROFILE.name + cur, X + 14, 156); ctx.textBaseline = 'alphabetic';
   ctx.font = '13px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#9aa4c0';
   ctx.fillText(typeof TOUCH !== 'undefined' && TOUCH.on ? 'Tap the box to type a name (max 12)' : 'Type to change it  •  Backspace to erase  (max 12)', X + 372, 160);
-  if (click && inR(X, 132, 360, 46) && typeof window !== 'undefined' && window.prompt && typeof TOUCH !== 'undefined' && TOUCH.on) {
-    const n = window.prompt('Your nickname (max 12 characters):', PROFILE.name);
-    if (n !== null) { Object.assign(PROFILE, cleanProfile({ name: n || 'PLAYER' })); saveProfile(); }
-  }
   // colors
   ctx.font = F(20); ctx.fillStyle = '#ffffff'; ctx.fillText('MAIN COLOR', X, 214);
   SKIN_COLORS.forEach((c, i) => {

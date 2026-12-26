@@ -403,7 +403,7 @@ defItem('fishingrod', {
 
 // ---------- UFO ABDUCTION ----------
 defItem('ufo', {
-  name: 'UFO Abduction', rarity: 'E', uses: 2, cd: 1, desc: 'Call in a flying saucer that beams the enemy up into the sky... then drops them. Probing not included.', ai: { t: 'auto', range: 1200 },
+  name: 'UFO Abduction', rarity: 'E', uses: 2, cd: 1, desc: 'Call in a flying saucer that beams the enemy up into the sky... then drops them. Return trip not included.', ai: { t: 'auto', range: 1200 },
   use(p) {
     const e = nearestFoe(p, 1500);
     if (!e) { floatText(p.x, p.y - p.r - 30, 'No target!', '#ffffff', 14); return false; }

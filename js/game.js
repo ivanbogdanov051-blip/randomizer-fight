@@ -696,6 +696,8 @@ function drawTitle(y) {
   drawLucky(ctx, { x: W / 2 + total / 2 + 50, y: y + 4, born: 1, bob: G.time * 2 + 2 });
 }
 
+const START_BTN = { x: W / 2 - 220, y: 186, w: 440, h: 42 }; // VS BOT, the first button of the menu
+function openOnline() { G.state = 'online'; UI.sel = 0; if (!NET.role) { NET.status = ''; NET.hint = ''; netQuickPlay(); } }
 function screenMenu(ev) {
   ctx.fillStyle = 'rgba(8,6,24,0.45)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
   if (typeof drawInstallHelp === 'function' && APP.help) { drawInstallHelp(ev); return; }
@@ -703,10 +705,10 @@ function screenMenu(ev) {
   ctx.font = F(20); ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
   ctx.fillText(`Grab lucky blocks  •  ${ITEM_LIST.length} wild items  •  5 slots  •  Knock them into the void!`, W / 2, 158);
   uiBegin(ev);
-  const bx = W / 2 - 220, bw = 440, bh = 42; let y = 186; const gap = 48;
+  const { x: bx, w: bw, h: bh } = START_BTN; let y = START_BTN.y; const gap = 48;
   if (button(bx, y, bw, bh, 'VS BOT', { color: '#ffd24a', size: 26, icon: 'swords' }).click) startMatch('bot'); y += gap;
   if (button(bx, y, bw, bh, 'VS PLAYER  (same keyboard)', { color: '#7affd4', icon: 'people' }).click) startMatch('pvp'); y += gap;
-  if (button(bx, y, bw, bh, 'PLAY ONLINE', { color: '#4aa8ff', icon: 'globe' }).click) { G.state = 'online'; UI.sel = 0; if (!NET.role) { NET.status = ''; NET.hint = ''; netQuickPlay(); } } y += gap;
+  if (button(bx, y, bw, bh, 'PLAY ONLINE', { color: '#4aa8ff', icon: 'globe' }).click) openOnline(); y += gap;
   const mapName = settings.map < 0 ? 'Random' : MAPS[settings.map].name;
   let r = button(bx, y, bw, bh, 'MAP:  ' + mapName, { option: true, color: '#4ad8ff' }); y += gap;
   if (r.left) settings.map = settings.map <= -1 ? MAPS.length - 1 : settings.map - 1;
@@ -866,13 +868,14 @@ function screenOnline(ev) {
   ctx.fillText('Jump into an arena with anyone who is online. No codes - up to 8 players, bots fill empty spots.', W / 2, 122);
   ctx.fillText('Endless fight: respawn after every KO, but you LOSE ALL YOUR ITEMS when you die!', W / 2, 148);
   panel(W / 2 - 330, 180, 660, 250);
-  const searching = !!NET.mq || NET.busy;
+  const searching = netOnline() || NET.busy;
   drawIcon(ctx, 'globe', W / 2, 250, 90, searching ? G.time * 1.5 : 0);
   ctx.font = F(24); ctx.fillStyle = '#ffe9a0'; ctx.textAlign = 'center';
   const dots = searching ? '.'.repeat(1 + Math.floor(G.time * 2) % 3) : '';
   ctx.fillText((NET.status || 'Press PLAY ONLINE to find a game').replace(/\.\.\.$/, '') + (NET.status && NET.status.endsWith('...') ? dots : ''), W / 2, 340);
   if (NET.hint) { ctx.font = '15px Segoe UI, Arial, sans-serif'; ctx.fillStyle = '#c8d0e8'; ctx.fillText(NET.hint, W / 2, 372); }
-  if (NET.mq && NET.role !== 'client') { const o = onlineSummary(); ctx.font = F(16); ctx.fillStyle = '#9ad8ff'; ctx.fillText(o.rooms ? o.rooms + ' open arena' + (o.rooms > 1 ? 's' : '') + ' · ' + o.players + ' player' + (o.players === 1 ? '' : 's') + ' online' : 'No open arenas yet - you will open one', W / 2, 404); }
+  const o = netOnline() && NET.role !== 'client' ? onlineSummary() : null;
+  if (o) { ctx.font = F(16); ctx.fillStyle = '#9ad8ff'; ctx.fillText(o.rooms ? o.rooms + ' open arena' + (o.rooms > 1 ? 's' : '') + ' · ' + o.players + ' player' + (o.players === 1 ? '' : 's') + ' online' : 'No open arenas yet - you will open one', W / 2, 404); }
   uiBegin(ev);
   if (button(W / 2 - 230, 456, 460, 62, searching ? 'CANCEL' : 'PLAY ONLINE', { color: searching ? '#ff8a8a' : '#7aff6a', icon: 'globe' }).click) {
     if (searching) { netClose(); NET.status = ''; NET.hint = ''; } else netQuickPlay();
@@ -880,7 +883,7 @@ function screenOnline(ev) {
   if (button(W / 2 - 110, 600, 220, 48, 'BACK', { color: '#ffd24a' }).click) { netClose(); NET.status = ''; NET.hint = ''; G.state = 'menu'; UI.sel = 2; }
   uiEnd();
   ctx.font = '13px Segoe UI, Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.textAlign = 'center';
-  ctx.fillText('Your name, color and hat come from CUSTOMIZE. Needs internet. Use the game website or app (not the claude.ai preview).', W / 2, H - 14);
+  ctx.fillText('Your name, color and hat come from CUSTOMIZE.' + NET_NOTE, W / 2, H - 14);
 }
 function screenOver(ev, dt) {
   ctx.fillStyle = 'rgba(8,6,24,0.62)'; ctx.fillRect(VL, VT, VR - VL, VB - VT);
@@ -976,6 +979,8 @@ function frame(now) {
     case 'custom': screenCustom(menuEv); break;
   }
   if (typeof drawTouch === 'function') drawTouch();
+  const playing = G.state === 'play' ? 'true' : 'false', root = document.documentElement;
+  if (root.dataset.iuPlaying !== playing) root.dataset.iuPlaying = playing; // IU Arena counts play time from this
   drawCrosshair();
   ctx.restore();
   requestAnimationFrame(frame);

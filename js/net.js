@@ -5,17 +5,14 @@
 //  that anyone else can join (2-8 players, bots fill empty spots). Drop in / drop out,
 //  endless respawns, you lose all your items when you die.
 //
-//  How the data travels:
-//   * Matchmaking + a relay that works on almost any network: a public MQTT server over
-//     secure websockets (works through home routers, mobile data and most school wifi).
-//   * When the two networks allow it, each guest also opens a DIRECT WebRTC link to the
-//     host (much lower lag) and the game switches to it automatically.
 //  The host runs the real game; guests send their buttons and draw what the host sends.
+//  This file is the whole game protocol. HOW messages travel lives in a separate file loaded after it:
+//    net-mqtt.js  - the website (GitHub Pages)
+//    net-iu.js    - IU Arena rooms
+//  Both provide: NET_NOTE, netOnline, netQuickPlay, linkClose, linkFull, linkHostOpen, linkWelcome, linkRefuse,
+//  linkPing, linkGap, linkSnap, sendGuest, netSendHost, advertise, mergeArenas, onlineSummary.
 // ============================================================
-const MQTT_URLS = ['js/mqtt.min.js', 'https://unpkg.com/mqtt@5.17.0/dist/mqtt.min.js', 'https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js'];
-const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
-const NET_VER = 4, TOPIC = 'rndfight/v4', MAX_PLAYERS = 8, FILL_TO = 3;
-const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const NET_VER = 4, MAX_PLAYERS = 8, FILL_TO = 3;
 const BOT_NAMES = ['BOT Zap', 'BOT Bonk', 'BOT Pixel', 'BOT Turbo', 'BOT Nova', 'BOT Chomp', 'BOT Blitz'];
 const NET = {
   role: null, mq: null, myId: '', room: '', roomName: '', status: '', hint: '', busy: false,
@@ -23,94 +20,15 @@ const NET = {
   guests: new Map(), rooms: new Map(), tried: new Set(), joinTimer: null, searchTimer: null,
   nextPid: 0, myPid: -1, inSeq: 0, hist: [], lastSnap: -1, seenSnaps: [], snapSeq: 0,
   tilesVer: -1, tilesT: 0, forceTiles: false, pc: null, dc: null, direct: false, localCtrl: null, brokerIdx: -1,
+  paused: false, inRate: 30, got: 0, // paused: the link dropped and is coming back; got: actions received from other people
 };
-const netActive = () => !!(NET.mq && NET.mq.connected && (NET.role === 'host' || NET.role === 'client'));
 const makeId = () => Math.random().toString(36).slice(2, 10);
 const r1 = v => Math.round(v * 10) / 10;
-function loadMqtt(cb, i = 0) {
-  if (window.mqtt) return cb();
-  if (i >= MQTT_URLS.length) { NET.status = 'Could not load the online module. Check your internet connection.'; NET.busy = false; return; }
-  NET.status = 'Loading online module...';
-  const s = document.createElement('script');
-  s.src = MQTT_URLS[i];
-  s.onload = () => window.mqtt ? cb() : loadMqtt(cb, i + 1);
-  s.onerror = () => loadMqtt(cb, i + 1);
-  document.head.appendChild(s);
-}
-function pub(sub, obj, retain) { if (NET.mq) { try { NET.mq.publish(TOPIC + '/' + sub, typeof obj === 'string' ? obj : JSON.stringify(obj), { qos: 0, retain: !!retain }); } catch (e) { } } }
-// connect to the first public server that answers
-function mqConnect(cb, idx = 0) {
-  if (idx >= BROKERS.length) { NET.busy = false; NET.status = 'Could not reach the online servers.'; NET.hint = 'Check your internet connection and try again.'; return; }
-  NET.status = 'Connecting to the online server' + (idx ? ' (backup ' + idx + ')' : '') + '...';
-  let opened = false;
-  const c = window.mqtt.connect(BROKERS[idx], {
-    clientId: 'rf_' + NET.myId, connectTimeout: 7000, reconnectPeriod: 2500, keepalive: 20, clean: true,
-    will: { topic: TOPIC + '/lobby/' + NET.myId, payload: '', retain: true, qos: 0 },
-  });
-  const to = setTimeout(() => { if (!opened) { try { c.end(true); } catch (e) { } mqConnect(cb, idx + 1); } }, 8000);
-  c.on('connect', () => { if (opened) return; opened = true; clearTimeout(to); NET.mq = c; NET.brokerIdx = idx; cb(); });
-  c.on('message', (t, buf) => { if (NET.mq === c) onMq(t, buf); });
-  c.on('error', () => { });
-}
-function onMq(topic, buf) {
-  const rest = topic.slice(TOPIC.length + 1);
-  const s = buf.toString();
-  if (rest.startsWith('lobby/')) {
-    const id = rest.slice(6);
-    if (!s) { NET.rooms.delete(id); return; }
-    try { const r = JSON.parse(s); r.id = id; r.rx = Date.now(); NET.rooms.set(id, r); } catch (e) { }
-    return;
-  }
-  let m; try { m = JSON.parse(s); } catch (e) { return; }
-  if (NET.role === 'host') hostMsg(m); else clientMsg(m);
-}
-
-// ---------------- quick play: find an arena or open one ----------------
-function netQuickPlay() {
-  netClose(true);
-  NET.myId = makeId(); NET.busy = true; NET.hint = ''; NET.tried = new Set(); NET.rooms.clear(); NET.waited = false;
-  loadMqtt(() => mqConnect(() => {
-    NET.status = 'Looking for players online...';
-    NET.mq.subscribe(TOPIC + '/lobby/+');
-    NET.searchTimer = setTimeout(tryRooms, 2200);
-  }));
-}
-function openRooms() {
-  const now = Date.now();
-  return [...NET.rooms.values()].filter(r => r.v === NET_VER && r.n < r.max && Math.abs(now - r.ts) < 30000 && r.id !== NET.myId);
-}
-function tryRooms() {
-  if (!NET.mq || NET.role === 'host' || NET.role === 'client') return;
-  const list = openRooms().filter(r => !NET.tried.has(r.id)).sort((a, b) => b.n - a.n);
-  if (!list.length) {
-    // nobody found: wait a random moment and look once more, so two people searching together don't both open an arena
-    if (!NET.waited) { NET.waited = true; NET.status = 'Looking for players online...'; NET.searchTimer = setTimeout(tryRooms, 600 + Math.random() * 2400); return; }
-    return hostRoom();
-  }
-  const r = list[0]; NET.tried.add(r.id);
-  NET.role = 'joining'; NET.room = r.id; NET.roomName = r.name;
-  NET.status = 'Joining ' + r.name + "'s arena (" + r.n + '/' + r.max + ')...';
-  NET.mq.subscribe(TOPIC + '/r/' + r.id + '/c/' + NET.myId);
-  pub('r/' + r.id + '/h', { t: 'join', id: NET.myId, v: NET_VER, prof: myProf() });
-  NET.joinTimer = setTimeout(() => {
-    if (NET.role !== 'joining') return;
-    try { NET.mq.unsubscribe(TOPIC + '/r/' + r.id + '/c/' + NET.myId); } catch (e) { }
-    NET.role = null; tryRooms();
-  }, 5000);
-}
 function myProf() { return { name: PROFILE.name, color: PROFILE.color, hat: PROFILE.hat, pat: PROFILE.pat }; }
 function netClose(silent) {
   clearTimeout(NET.joinTimer); clearTimeout(NET.searchTimer);
-  if (NET.mq) {
-    try {
-      if (NET.role === 'host') pub('lobby/' + NET.myId, '', true);
-      if (NET.role === 'client' && !silent) netSendHost({ t: 'bye', id: NET.myId });
-    } catch (e) { }
-    const c = NET.mq; setTimeout(() => { try { c.end(true); } catch (e) { } }, 150);
-  }
-  closeP2P();
-  for (const g of NET.guests.values()) closeGuestP2P(g);
-  NET.mq = null; NET.role = null; NET.busy = false; NET.room = ''; NET.events = []; NET.guests = new Map();
+  linkClose(silent);
+  NET.role = null; NET.busy = false; NET.room = ''; NET.events = []; NET.guests = new Map(); NET.paused = false;
   NET.laggy = false; NET.lastRx = 0; NET.myPid = -1; NET.lastSnap = -1; NET.seenSnaps = []; NET.hist = [];
   G.net = null; G.ffa = false;
 }
@@ -128,27 +46,11 @@ function netEvent(e) { if (G.net === 'host') NET.events.push(e); }
 // ---------------- HOST ----------------
 function hostRoom() {
   NET.role = 'host'; NET.room = NET.myId; NET.busy = false; NET.status = ''; NET.guests = new Map(); NET.nextPid = 0;
-  NET.mq.subscribe(TOPIC + '/r/' + NET.room + '/h');
+  linkHostOpen();
   startMatch('ffa');
   advertise();
 }
-// an arena with nobody else in it moves into another open arena (so players always end up together)
-function mergeArenas() {
-  if (NET.role !== 'host' || NET.guests.size) return false;
-  const r = openRooms().filter(q => q.id < NET.myId).sort((a, b) => b.n - a.n)[0];
-  if (!r) return false;
-  pub('lobby/' + NET.myId, '', true);
-  try { NET.mq.unsubscribe(TOPIC + '/r/' + NET.room + '/h'); } catch (e) { }
-  NET.role = null; NET.tried = new Set(); NET.waited = true; NET.status = 'Moving to a bigger arena...';
-  G.net = null;
-  tryRooms();
-  return true;
-}
 function humanCount() { return G.players.filter(p => !p.isBot).length; }
-function advertise() {
-  if (NET.role !== 'host') return;
-  pub('lobby/' + NET.myId, { name: PROFILE.name || 'PLAYER', n: humanCount(), max: MAX_PLAYERS, map: world.map.name, v: NET_VER, ts: Date.now() }, true);
-}
 function addPlayer(o) {
   const p = new Player(NET.nextPid++, Object.assign({ lives: 1 }, o));
   p.maxLives = 0; G.players.push(p);
@@ -173,10 +75,10 @@ function hostMsg(m) {
   if (g) g.lastRx = performance.now();
   switch (m.t) {
     case 'join': {
-      if (m.v !== NET_VER) { pub('r/' + NET.room + '/c/' + m.id, { t: 'full', why: 'old' }); return; }
+      if (m.v !== NET_VER) { linkRefuse(m.id, { t: 'full', why: 'old' }); return; }
       if (g) { sendGuest(g, { t: 'welcome', pid: g.pid, map: G.mapIdx, room: NET.room, name: PROFILE.name }); return; }
-      if (humanCount() >= MAX_PLAYERS) { pub('r/' + NET.room + '/c/' + m.id, { t: 'full' }); return; }
-      const prof = cleanProfile(m.prof || {});
+      if (humanCount() >= MAX_PLAYERS) { linkRefuse(m.id, { t: 'full' }); return; }
+      const prof = Object.assign({ name: 'PLAYER', color: SKIN_COLORS[0] }, cleanProfile(m.prof || {}));
       // two fighters with nearly the same color are hard to tell apart: the newcomer gets a fresh one
       for (let k = 0; k < 12 && G.players.some(q => colorDist(q.color, prof.color) < 90); k++) prof.color = hslHex(rand(360), 85, 58);
       const ctrl = new RemoteCtrl();
@@ -188,26 +90,32 @@ function hostMsg(m) {
       NET.forceTiles = true; balanceBots(); advertise();
       break;
     }
-    case 'in': if (g) { g.ctrl.push(m); if (m.n > (g.ack || 0)) g.ack = m.n; } break;
+    case 'in':
+      if (!g || !Number.isFinite(m.n)) break;
+      g.seen = g.seen || [];
+      if (g.seen.includes(m.n)) break; // the same message twice must not press the button twice
+      g.seen.push(m.n); if (g.seen.length > 60) g.seen.shift();
+      g.ctrl.push(m); if (m.n > (g.ack || 0)) g.ack = m.n;
+      if (m.e && Object.keys(m.e).length) NET.got++;
+      break;
     case 'bye': if (g) dropGuest(g, ' left the arena'); break;
     case 'pong': if (g) g.ping = Math.round(performance.now() - m.at); break;
-    case 'sig': if (g) hostSignal(g, m); break;
+    case 'sig': if (g && typeof hostSignal === 'function') hostSignal(g, m); break;
   }
 }
 function dropGuest(g, why) {
-  NET.guests.delete(g.id); closeGuestP2P(g);
+  NET.guests.delete(g.id); if (typeof closeGuestP2P === 'function') closeGuestP2P(g);
   const p = G.players.find(q => q.i === g.pid);
   if (p) { removePlayer(p); feedMsg(p.name + why, '#bbbbbb'); }
   balanceBots(); advertise();
 }
-function sendGuest(g, m) {
-  const s = JSON.stringify(m);
-  if (g.dc && g.dc.readyState === 'open') { try { g.dc.send(s); return; } catch (e) { } }
-  pub('r/' + NET.room + '/c/' + g.id, s);
-}
 class RemoteCtrl {
   constructor() { this.held = {}; this.ev = {}; this.aim = null; }
-  push(m) { this.held = m.h || {}; this.aim = m.a === undefined ? null : m.a; const e = m.e || {}; for (const k in e) { if (k === 'slot' || k === 'offSlot') this.ev[k] = e[k]; else if (e[k]) this.ev[k] = true; } }
+  push(m) {
+    this.held = m.h || {}; this.aim = Number.isFinite(m.a) ? m.a : null;
+    const e = m.e || {};
+    for (const k in e) { if (k === 'slot' || k === 'offSlot') { if (Number.isInteger(e[k]) && e[k] >= 0 && e[k] < 5) this.ev[k] = e[k]; } else if (e[k]) this.ev[k] = true; }
+  }
   read() {
     const h = this.held, e = this.ev; this.ev = {};
     return { aim: this.aim, left: !!h.l, right: !!h.r, jump: !!h.j, down: !!h.d, use: !!h.u, jumpP: !!e.jumpP, useP: !!e.useP, altP: !!e.altP, offP: !!e.offP, offNext: !!e.offNext, prev: !!e.prev, next: !!e.next, drop: !!e.drop, slot: e.slot !== undefined ? e.slot : -1, offSlot: e.offSlot !== undefined ? e.offSlot : -1 };
@@ -261,23 +169,20 @@ function snapshot(withTiles) {
   return s;
 }
 function hostNetTick(dt) {
-  if (!NET.mq) return;
+  if (!netOnline() || NET.paused) { NET.events = []; return; }
   const now = performance.now();
   // guests that went quiet are gone
   for (const g of [...NET.guests.values()]) if (now - g.lastRx > 10000) dropGuest(g, ' lost connection');
   NET.adT -= dt; if (NET.adT <= 0) { NET.adT = 4; advertise(); if (mergeArenas()) return; }
-  NET.pingT -= dt; if (NET.pingT <= 0) { NET.pingT = 2; for (const g of NET.guests.values()) sendGuest(g, { t: 'ping', at: now }); }
+  NET.pingT -= dt; if (NET.pingT <= 0) { NET.pingT = 2; linkPing({ t: 'ping', at: now }); }
   NET.snapT -= dt;
   if (NET.snapT > 0) return;
-  const relayed = [...NET.guests.values()].filter(g => !(g.dc && g.dc.readyState === 'open'));
-  NET.snapT = relayed.length ? 1 / 20 : 1 / 30;
+  NET.snapT = linkGap();
   NET.tilesT -= 1 / 30;
   let tiles = false;
   if (NET.forceTiles || (world.navVer !== NET.tilesVer && NET.tilesT <= 0) || NET.tilesT < -3) { tiles = true; NET.forceTiles = false; NET.tilesVer = world.navVer; NET.tilesT = 0.25; }
   if (!NET.guests.size) { NET.events = []; return; }
-  const json = JSON.stringify(snapshot(tiles));
-  for (const g of NET.guests.values()) if (g.dc && g.dc.readyState === 'open') { try { g.dc.send(json); } catch (e) { } }
-  if (relayed.length) pub('r/' + NET.room + '/s', json);
+  linkSnap(snapshot(tiles));
 }
 
 // ---------------- GUEST ----------------
@@ -290,27 +195,22 @@ function clientMsg(m) {
       if (NET.role === 'joining') {
         NET.role = 'client'; NET.myPid = m.pid; NET.roomName = m.name; NET.busy = false; NET.status = '';
         NET.lastRx = performance.now(); NET.lastSnap = -1; NET.seenSnaps = [];
-        NET.mq.subscribe(TOPIC + '/r/' + NET.room + '/s');
-        startMatch('client', m.map);
-        startP2P();
+        if (G.net === 'client' && G.mapIdx === m.map) { G.localId = m.pid; NET.hist = []; } // same arena, new host: keep playing
+        else startMatch('client', m.map);
+        linkWelcome();
       }
       break;
-    case 'full': if (NET.role === 'joining') { clearTimeout(NET.joinTimer); NET.role = null; tryRooms(); } break;
+    case 'full': if (NET.role === 'joining') { clearTimeout(NET.joinTimer); NET.role = null; linkFull(); } break;
     case 'snap': if (G.net === 'client') { NET.lastRx = performance.now(); applySnapshot(m); } break;
     case 'ping': netSendHost({ t: 'pong', id: NET.myId, at: m.at }); break;
-    case 'sig': clientSignal(m); break;
+    case 'sig': if (typeof clientSignal === 'function') clientSignal(m); break;
   }
-}
-function netSendHost(m) {
-  m.id = NET.myId;
-  const s = JSON.stringify(m);
-  if (NET.dc && NET.dc.readyState === 'open') { try { NET.dc.send(s); return; } catch (e) { } }
-  pub('r/' + NET.room + '/h', s);
 }
 function localP() { return G.players.find(p => p.i === NET.myPid); }
 function clientStep(dt, ev) {
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
   G.time += dt;
+  if (NET.paused) NET.lastRx = performance.now() - 1300;
   if (performance.now() - NET.lastRx > 9000) { netLost('The arena closed (the host left). Finding a new game...', true); return; }
   NET.laggy = performance.now() - NET.lastRx > 1200;
   const me = localP();
@@ -324,8 +224,8 @@ function clientStep(dt, ev) {
   const mv = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
   NET.sendT -= dt;
   if (NET.sendT <= 0 || NET.acc.jumpP || NET.acc.useP || NET.acc.altP || NET.acc.offP) {
-    const gap = 1 / 30 - Math.min(0, NET.sendT);
-    NET.sendT = 1 / 30;
+    const gap = 1 / NET.inRate - Math.min(0, NET.sendT);
+    NET.sendT = 1 / NET.inRate;
     const n = ++NET.inSeq;
     const am = { t: 'in', n, h: { l: inp.left ? 1 : 0, r: inp.right ? 1 : 0, j: inp.jump ? 1 : 0, d: inp.down ? 1 : 0, u: inp.use ? 1 : 0 }, e: NET.acc };
     if (inp.aim !== null && inp.aim !== undefined) am.a = Math.round(inp.aim * 100) / 100;
@@ -434,6 +334,7 @@ function applySnapshot(s) {
 }
 function applyEvent(e) {
   const p = G.players.find(q => q.i === e.i);
+  if (p && !p.isBot && p.i !== NET.myPid && (e.t === 'jump' || e.t === 'use' || e.t === 'punch')) NET.got++;
   switch (e.t) {
     case 'use': {
       if (!p) return;
@@ -463,48 +364,3 @@ function applyEvent(e) {
     case 'flash': G.flash = e.a; G.flashColor = e.c; break;
   }
 }
-
-// ---------------- DIRECT LINK (WebRTC), signalled through the online server ----------------
-function closeP2P() { try { if (NET.dc) NET.dc.close(); } catch (e) { } try { if (NET.pc) NET.pc.close(); } catch (e) { } NET.pc = null; NET.dc = null; NET.direct = false; }
-function closeGuestP2P(g) { try { if (g.dc) g.dc.close(); } catch (e) { } try { if (g.pc) g.pc.close(); } catch (e) { } g.pc = null; g.dc = null; }
-async function startP2P() {
-  if (typeof RTCPeerConnection === 'undefined') return;
-  try {
-    const pc = new RTCPeerConnection({ iceServers: STUN }); NET.pc = pc;
-    const dc = pc.createDataChannel('g', { ordered: false }); NET.dc = dc;
-    dc.onopen = () => { NET.direct = true; };
-    dc.onclose = () => { NET.direct = false; };
-    dc.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } clientMsg(m); };
-    pc.onicecandidate = ev => { if (ev.candidate) netSendHostRelay({ t: 'sig', cand: ev.candidate.toJSON() }); };
-    await pc.setLocalDescription(await pc.createOffer());
-    netSendHostRelay({ t: 'sig', sdp: pc.localDescription.toJSON() });
-  } catch (e) { closeP2P(); }
-}
-function netSendHostRelay(m) { m.id = NET.myId; pub('r/' + NET.room + '/h', m); }
-async function clientSignal(m) {
-  const pc = NET.pc; if (!pc) return;
-  try { if (m.sdp) await pc.setRemoteDescription(m.sdp); if (m.cand) await pc.addIceCandidate(m.cand); } catch (e) { }
-}
-async function hostSignal(g, m) {
-  if (typeof RTCPeerConnection === 'undefined') return;
-  try {
-    if (m.sdp && m.sdp.type === 'offer') {
-      closeGuestP2P(g);
-      const pc = new RTCPeerConnection({ iceServers: STUN }); g.pc = pc;
-      pc.ondatachannel = ev => {
-        g.dc = ev.channel;
-        g.dc.onmessage = me => { let msg; try { msg = JSON.parse(me.data); } catch (e) { return; } hostMsg(msg); };
-        g.dc.onopen = () => { NET.forceTiles = true; };
-      };
-      pc.onicecandidate = ev => { if (ev.candidate) pub('r/' + NET.room + '/c/' + g.id, { t: 'sig', cand: ev.candidate.toJSON() }); };
-      await pc.setRemoteDescription(m.sdp);
-      await pc.setLocalDescription(await pc.createAnswer());
-      pub('r/' + NET.room + '/c/' + g.id, { t: 'sig', sdp: pc.localDescription.toJSON() });
-      for (const c of g.cands.splice(0)) { try { await pc.addIceCandidate(c); } catch (e) { } }
-    } else if (m.cand) {
-      if (g.pc && g.pc.remoteDescription) await g.pc.addIceCandidate(m.cand); else g.cands.push(m.cand);
-    }
-  } catch (e) { }
-}
-// how many open arenas / players are online right now (for the menu)
-function onlineSummary() { const rs = openRooms(); return { rooms: rs.length, players: rs.reduce((s, r) => s + r.n, 0) }; }

@@ -111,6 +111,7 @@ function touchAim() {
   return null;
 }
 function drawTouch() {
+  placeNameInput();
   if (!TOUCH.on) return;
   if (window.innerHeight > window.innerWidth) {
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(VL, H / 2 - 60, VR - VL, 120);
